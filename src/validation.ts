@@ -1,6 +1,5 @@
 // Use the field labels from the Russian UI, rather than API property names.
 const fieldLabels:Readonly<Record<string,string>>={
- virtua_token:'API-токен Virtua.Cloud',
  hostname:'DNS-имя',
  zone_id:'Зона Cloudflare',
  ttl:'TTL новых записей, сек.',
@@ -25,21 +24,15 @@ const fieldLabels:Readonly<Record<string,string>>={
  hysteria_congestion:'Алгоритм QUIC',
  username:'Имя пользователя',
  password:'Пароль',
+ address:'Адрес',
+ host_key:'SSH-ключ хоста',
  cloudflare_api_token:'API Token (Cloudflare)',
  remnawave_url:'URL панели Remnawave',
  remnawave_api_token:'API Token (Remnawave)',
- upcloud_token:'API-токен UpCloud',
  vault_password:'Пароль Ansible Vault',
  vault_file:'Vault-файл с токенами Grafana',
  ssh_private_key:'Приватный SSH-ключ Ansible',
- provider:'Провайдер',
- server_uuid:'UUID сервера',
- plugin_uuid:'Плагин ноды Remnawave',
  remnawave_uuid:'UUID узла Remnawave',
- virtua_zone:'Локация нового сервера',
- virtua_quote:'Тариф нового сервера',
- virtua_group:'Тип ноды',
- virtua_domain:'Отдельный домен ноды',
  bot_token:'Токен бота',
  chat_id:'Chat ID',
  enabled:'Уведомления Telegram',
@@ -53,9 +46,9 @@ export function validationMessage(detail:string,path:string):string {
  const endpoint=path.split(/[?#]/)[0];
  const labels:Readonly<Record<string,string>>={
   ...fieldLabels,
-  enabled:endpoint.startsWith('/replacements/targets/')?'Автозамена':fieldLabels.enabled,
   name:/\/targets(?:\/|$)/.test(endpoint)?'Название узла':'Название пула',
   url:/^\/agents\/[^/]+\/proxy(?:\/|$)/.test(endpoint)?'Прокси':'Ссылка на подписку',
+  username:endpoint==='/servers'?'Логин':fieldLabels.username,
  };
  const fields=[...new Set(match[1].split(',').map(field=>field.trim()).filter(Boolean))];
  const known=fields.filter(field=>Object.hasOwn(labels,field));

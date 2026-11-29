@@ -1,11 +1,11 @@
-export const pageNames = {overview:'Обзор',pools:'DNS-пулы',servers:'Серверы',replacements:'Автозамена',agents:'Агенты',events:'Журнал событий',settings:'Настройки'} as const;
+export const pageNames = {overview:'Обзор',pools:'DNS-пулы',servers:'Серверы',agents:'Агенты',events:'Журнал событий',settings:'Настройки'} as const;
 export type Page = keyof typeof pageNames;
 export type Route = {page:Page;poolId?:string;targetId?:string};
 
 export function routeFromHash(hash:string):Route {
  const value=hash.startsWith('#')?hash.slice(1):hash;
  if(value.startsWith('agents/'))return {page:'agents'};
- if(value==='settings/providers')return {page:'settings'};
+ if(value==='settings/ansible')return {page:'settings'};
  if(value.startsWith('events?'))return {page:'events'};
  if(value.startsWith('pools/')){
   const parts=value.split('/');
