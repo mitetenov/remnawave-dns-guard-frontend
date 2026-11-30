@@ -1,0 +1,16 @@
+.managed-server-list{margin:0;padding:0;list-style:none}
+.managed-server-list li{padding:16px 20px}
+.managed-server-list li+li{border-top:1px solid var(--border)}
+.managed-server-entry{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.managed-server-actions{display:flex;gap:8px;flex-wrap:wrap}
+.managed-server-address{min-width:0;flex:1;overflow-wrap:anywhere}
+.managed-server-address strong,.managed-server-address small{display:block}
+.managed-server-address strong{font-size:14px}
+.managed-server-address small{margin-top:4px;color:var(--muted)}
+.managed-server-run,.managed-server-fingerprint{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.managed-server-run{margin-top:12px;color:var(--muted);font-size:12px}
+.managed-server-fingerprint svg,.managed-server-run svg{flex-shrink:0}
+
+@media(max-width:520px){
+ .managed-server-entry>.button{width:100%}
+}
