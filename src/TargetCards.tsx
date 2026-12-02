@@ -3,7 +3,7 @@ import type {Pool,Target} from './types';
 import {statusTone} from './status';
 import {TargetDNS} from './TargetDNS';
 import {TargetIP} from './TargetIP';
-import {TargetChecks} from './TargetChecks';
+import {BridgePath} from './BridgePath';
 import {eventsHash} from './navigation';
 
 export function targetAnchorId(targetId:string){
@@ -12,9 +12,9 @@ export function targetAnchorId(targetId:string){
 
 const lastCheckFormat=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 
-export function TargetCards({targets,pool,statusNames,onAction,busy,targetId}:{targets:Target[];pool:Pool;statusNames:Record<Target['status'],string>;onAction:(target:Target,action:'edit'|'disable'|'enable'|'delete')=>void;busy:Set<string>;targetId?:string}){
+export function TargetCards({targets,pool,statusNames,onAction,busy,targetId}:{targets:Target[];pool:Pool;statusNames:Record<Target['status'],string>;onAction:(target:Target,action:'bridge'|'edit'|'disable'|'enable'|'delete')=>void;busy:Set<string>;targetId?:string}){
  return <div className="target-list">
-  <div className="target-list-head target-grid" aria-hidden="true"><span>Узел / IPv4</span><span>Проверка туннеля</span><span>DNS</span><span>Сбои / успехи</span><span>Последняя проверка</span><span>Действия</span></div>
+  <div className="target-list-head target-grid" aria-hidden="true"><span>Узел / IPv4</span><span>Состояние узла</span><span>DNS</span><span>Сбои / успехи</span><span>Последняя проверка</span><span>Действия</span></div>
   <ul className="target-list-items" aria-label="Узлы пула">
    {targets.map(target=>{
     const pending=busy.has(target.id);
@@ -27,9 +27,8 @@ export function TargetCards({targets,pool,statusNames,onAction,busy,targetId}:{t
       <div><strong>{target.name}</strong>{target.remnawave_uuid&&<span title="Импортирован из Remnawave" className="source-tag">RW</span>}<TargetIP ip={target.ip}/></div>
      </div>
      <div className="target-cell target-status-cell">
-      <span className="target-cell-label">Проверка туннеля</span>
+      <span className="target-cell-label">Состояние узла</span>
       <span className={`badge ${statusTone(target.status)}`}><span className="badge-dot"/>{statusNames[target.status]}</span>
-      <TargetChecks target={target} pool={pool}/>
       {target.last_error&&<p className="target-error">{target.last_error}</p>}
       {target.id===targetId&&<a className="target-event-link" href={eventsHash(pool.id,target.id)}>События узла</a>}
      </div>
@@ -52,6 +51,7 @@ export function TargetCards({targets,pool,statusNames,onAction,busy,targetId}:{t
       <button className="icon-button" title={toggleLabel} aria-label={toggleLabel} disabled={changeBlocked} onClick={()=>onAction(target,target.manual_enabled?'disable':'enable')}><Toggle className={pending?'spin':undefined} size={16}/><span>{target.manual_enabled?'Отключить':'Включить'}</span></button>
       <button className="icon-button danger-hover" title="Удалить узел из пула" aria-label="Удалить узел из пула" disabled={changeBlocked} onClick={()=>onAction(target,'delete')}><Trash2 size={16}/><span>Удалить</span></button>
      </div>
+     <BridgePath target={target} pool={pool} disabled={pending} onConfigure={()=>onAction(target,'bridge')}/>
     </li>;
    })}
   </ul>
