@@ -87,3 +87,12 @@
 
 #ansible-settings-title{scroll-margin-top:85px}
 .server-hostings-list h3+.badge{margin-top:6px}
+
+.bridge-path{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:16px;align-items:start;border-top:1px solid #263447;padding-top:12px;font-size:12px;overflow-wrap:anywhere}
+.bridge-path h4{margin:0 0 6px;color:#e2eaf2;font-size:12px}
+.bridge-path small,.bridge-path time{color:#8fa6bd;font-size:11px}
+.bridge-path small,.bridge-path strong{display:block}
+.bridge-path strong{margin-top:4px;font-weight:500}
+.bridge-path .button{font-size:12px}
+@media(max-width:900px){.bridge-path{grid-template-columns:repeat(3,minmax(0,1fr))}.bridge-path>.button{grid-column:1/-1;justify-self:start}}
+@media(max-width:560px){.bridge-path{grid-template-columns:1fr;gap:12px}}
