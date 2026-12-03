@@ -302,7 +302,9 @@ export default function App(){
  if(authLoading)return <div className="auth-page"><div className="brand"><ShieldCheck size={30}/><span>DNS<span>Guard</span></span></div><Spinner label="Проверка сессии…"/></div>;
  if(!user)return <Login initialError={loadError} onLogin={username=>{setLoadError('');setUser(username);}}/>;
  return <div className="app-shell">
-  <button type="button" className="skip-content" inert={mobileOpen} onClick={()=>document.getElementById('workspace-content')?.focus()}>К содержимому</button>
+  <a className="skip-content" href="#workspace-content" inert={mobileOpen} onClick={event=>{
+   event.preventDefault();document.getElementById('workspace-content')?.focus();
+  }}>К содержимому</a>
   {mobileOpen&&<div className="sidebar-shade" aria-hidden="true" onClick={()=>setMobileOpen(false)}/>}
   <aside id="main-sidebar" ref={sidebar} className={`sidebar ${mobileOpen?'open':''}`} inert={mobileViewport&&!mobileOpen} role={mobileOpen?'dialog':undefined} aria-modal={mobileOpen||undefined} aria-label={mobileOpen?'Меню навигации':undefined}>
    {mobileOpen&&<button ref={closeMenuButton} className="icon-button sidebar-close" type="button" onClick={()=>setMobileOpen(false)} aria-label="Закрыть меню"><X size={21}/></button>}<a className="brand" href="#overview" onClick={()=>navigate('overview')}><div className="brand-mark"><ShieldCheck size={25}/></div><span>DNS<span>Guard</span></span></a>

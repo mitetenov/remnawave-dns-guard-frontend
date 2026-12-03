@@ -30,7 +30,6 @@ export function TargetCards({targets,pool,statusNames,onAction,busy,targetId}:{t
       <span className="target-cell-label">Состояние узла</span>
       <span className={`badge ${statusTone(target.status)}`}><span className="badge-dot"/>{statusNames[target.status]}</span>
       {target.last_error&&<p className="target-error">{target.last_error}</p>}
-
      </div>
      <div className="target-cell"><span className="target-cell-label">DNS</span><TargetDNS target={target}/></div>
      <div className="target-cell">
