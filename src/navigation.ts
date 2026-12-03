@@ -1,11 +1,17 @@
 export const pageNames = {overview:'Обзор',pools:'DNS-пулы',servers:'Серверы',agents:'Агенты',events:'Журнал событий',settings:'Настройки'} as const;
 export type Page = keyof typeof pageNames;
 export type SettingsSection = 'integrations'|'ansible'|'notifications';
-export type Route = {page:Page;settingsSection?:SettingsSection;poolId?:string;targetId?:string};
+export type Route = {page:Page;settingsSection?:SettingsSection;poolId?:string;agentId?:string;targetId?:string};
 
 export function routeFromHash(hash:string):Route {
  const value=hash.startsWith('#')?hash.slice(1):hash;
- if(value.startsWith('agents/'))return {page:'agents'};
+ if(value.startsWith('agents/')){
+  try{
+   const agentId=decodeURIComponent(value.slice(7));
+   if(/^[A-Za-z0-9_.-]{1,100}$/.test(agentId))return {page:'agents',agentId};
+  }catch{/* Malformed links open the agent list. */}
+  return {page:'agents'};
+ }
  if(value==='settings/ansible')return {page:'settings',settingsSection:'ansible'};
  if(value==='settings/notifications')return {page:'settings',settingsSection:'notifications'};
  if(value.startsWith('events?'))return {page:'events'};

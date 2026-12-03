@@ -12,7 +12,7 @@ const statusNames={unknown:'Ожидает проверки'} as Record<Target['
 
 describe('pool deletion and target editing controls',()=>{
  it('offers pool deletion in the pool list',()=>{
-  const view=renderToStaticMarkup(<PoolTable pools={[pool]} onSelect={noop} onEdit={noop} onDelete={noop} onToggle={noop} onCreate={noop} busy={new Set()}/>);
+  const view=renderToStaticMarkup(<PoolTable pools={[pool]} onEdit={noop} onDelete={noop} onToggle={noop} onCreate={noop} busy={new Set()}/>);
   expect(view).toContain('aria-label="Удалить пул"');
  });
  it('offers pool deletion and node editing in the pool details',()=>{

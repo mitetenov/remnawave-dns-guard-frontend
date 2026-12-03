@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {AgentDetail,AgentsPage,agentIDFromHash} from './AgentsPage';
-import {pageFromHash} from './navigation';
+import {AgentDetail,AgentsPage} from './AgentsPage';
+import {pageFromHash,routeFromHash} from './navigation';
 import type {Checker} from './types';
 
 const agent:Checker={id:'ru-residential',version:'1.4.0',last_seen:'2026-10-29T01:00:00Z',status:'online',healthy:true,direct_healthy:true,routes:{direct:true,socks5:true,revision:2,supported:true},proxy:{configured:true,supported:true,endpoint:'socks5://proxy.example.com:1080',healthy:true,checked_at:null,latency_ms:null,exit_ip:null,test:null}};
@@ -10,8 +10,8 @@ function detail(value:Checker){return renderToStaticMarkup(<AgentDetail agent={v
 
 describe('agents navigation and independent routes',()=>{
  it('resolves list and deep links into agent details',()=>{
-  expect(pageFromHash('#agents')).toBe('agents');expect(pageFromHash('#agents/ru-residential')).toBe('agents');expect(agentIDFromHash('#agents/ru-residential')).toBe('ru-residential');
-  for(const hash of ['#settings','#agents/','#agents/%E0%A4','#agents/a/b','#agents/%3Cscript%3E'])expect(agentIDFromHash(hash)).toBeNull();
+  expect(pageFromHash('#agents')).toBe('agents');expect(pageFromHash('#agents/ru-residential')).toBe('agents');expect(routeFromHash('#agents/ru-residential').agentId).toBe('ru-residential');
+  for(const hash of ['#settings','#agents/','#agents/%E0%A4','#agents/a/b','#agents/%3Cscript%3E'])expect(routeFromHash(hash).agentId).toBeUndefined();
  });
  it('shows connected agents and a way to include offline agents',()=>{
   const view=renderToStaticMarkup(<AgentsPage agents={[agent,{...agent,id:'offline-node',status:'offline',healthy:false}]} loading={false} onAuthError={error}/>);

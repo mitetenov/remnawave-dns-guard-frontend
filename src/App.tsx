@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {useCallback,useEffect,useRef,useState,type FormEvent,type MouseEvent,type ReactNode} from 'react';
 import {Activity,ArrowDownToLine,ArrowLeft,ArrowRight,Check,CheckCircle2,ChevronRight,Cloud,Globe,HeartPulse,Info,KeyRound,LoaderCircle,LogOut,Menu,Network,Pause,Pencil,Play,Plus,RefreshCw,Search,Server,Settings2,ShieldCheck,ShieldOff,SlidersHorizontal,ChevronDown,Bell,Layers,Trash2,TriangleAlert,X,Zap} from 'lucide-react';
 import {api,ApiError,json} from './api';
 import {blankProfile,isPublicIPv4,parseProfileURI,profileForProtocol,validateProfile} from './profile';
@@ -60,6 +60,10 @@ export default function App(){
  const manualCheck=selectedId?manualChecks.get(selectedId):undefined;
  const checkSummary=manualCheck?summarizePoolCheck(manualCheck,targets):undefined;
  const waitingForChecks=!!manualCheck?.expected_agents.length&&!checkSummary?.complete&&Math.max(checkClock,Date.now())<manualCheck.waitUntil;
+ const heading=page==='overview'?'Обзор DNS-пулов':selected?.name??(route.agentId?`Агент ${route.agentId}`:pageNames[page]);
+ const pageHeading=useRef<HTMLHeadingElement>(null);
+ const previousView=useRef<string|null>(null);
+ const view=poolId?poolHash(poolId):route.agentId?`agents/${route.agentId}`:page;
  const group=workspaceGroups.find(group=>group.items.some(item=>item.page===page))!;
  const overviewListsReady=poolsLoaded||!loading;
  const shell=page==='overview'?overview??header:header??overview;
@@ -185,6 +189,12 @@ export default function App(){
   window.location.hash=hash;
  };
 
+ function followWorkspaceLink(event:MouseEvent<HTMLAnchorElement>){
+  if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();
+  navigate(event.currentTarget.hash);
+ }
+
  useEffect(()=>{
   const media=window.matchMedia?.(mobileQuery);
   if(!media)return;
@@ -224,6 +234,18 @@ export default function App(){
    mobileMenu.current?.focus();
   };
  },[mobileOpen,user]);
+
+ useEffect(()=>{
+  document.title=user?`${heading} · DNS Guard`:'DNS Guard · панель управления';
+ },[user,heading]);
+ useEffect(()=>{
+  const previous=previousView.current;
+  previousView.current=user?view:null;
+  if(!user||!previous||previous===view||targetId||route.settingsSection==='ansible')return;
+  const title=pageHeading.current;
+  title?.focus({preventScroll:true});
+  if(title&&title.getBoundingClientRect().top<0)title.closest('main')?.scrollIntoView?.({block:'start'});
+ },[user,view,targetId,route.settingsSection]);
 
  const refreshVisibleTargets=(quiet=false)=>{
   const id=selectedRef.current;
@@ -308,32 +330,32 @@ export default function App(){
   }}>К содержимому</a>
   {mobileOpen&&<div className="sidebar-shade" aria-hidden="true" onClick={()=>setMobileOpen(false)}/>}
   <aside id="main-sidebar" ref={sidebar} className={`sidebar ${mobileOpen?'open':''}`} inert={mobileViewport&&!mobileOpen} role={mobileOpen?'dialog':undefined} aria-modal={mobileOpen||undefined} aria-label={mobileOpen?'Меню навигации':undefined}>
-   {mobileOpen&&<button ref={closeMenuButton} className="icon-button sidebar-close" type="button" onClick={()=>setMobileOpen(false)} aria-label="Закрыть меню"><X size={21}/></button>}<a className="brand" href="#overview" onClick={()=>navigate('overview')}><div className="brand-mark"><ShieldCheck size={25}/></div><span>DNS<span>Guard</span></span></a>
-   <WorkspaceNav page={page} pools={shell?.pools} agents={shell?.agents_total} navigate={navigate}/>
+   {mobileOpen&&<button ref={closeMenuButton} className="icon-button sidebar-close" type="button" onClick={()=>setMobileOpen(false)} aria-label="Закрыть меню"><X size={21}/></button>}<a className="brand" href="#overview" onClick={followWorkspaceLink}><div className="brand-mark"><ShieldCheck size={25}/></div><span>DNS<span>Guard</span></span></a>
+   <WorkspaceNav page={page} pools={shell?.pools} agents={shell?.agents_total} onNavigate={followWorkspaceLink}/>
    <div className="sidebar-bottom"><button className="user-button" onClick={()=>void signOut()} disabled={busyKeys.has('logout')} title="Выйти из системы"><span className="avatar">{user.slice(0,2).toUpperCase()}</span><span><strong>{user}</strong><small>Администратор</small></span><LogOut size={17}/></button></div></aside>
-  <main className="main" inert={mobileOpen}><header className="topbar"><div className="breadcrumb"><button ref={mobileMenu} className="icon-button mobile-menu" type="button" aria-label="Открыть меню" aria-controls="main-sidebar" aria-expanded={mobileOpen} onClick={()=>setMobileOpen(true)}><Menu size={21}/></button><span>{group.label}</span><ChevronRight size={15}/>{selected?<button className="back-link" onClick={()=>navigate('pools')}><ArrowLeft size={14}/>Все DNS-пулы</button>:<strong>{pageNames[page]}</strong>}</div>
+  <main className="main" inert={mobileOpen}><header className="topbar"><div className="breadcrumb"><button ref={mobileMenu} className="icon-button mobile-menu" type="button" aria-label="Открыть меню" aria-controls="main-sidebar" aria-expanded={mobileOpen} onClick={()=>setMobileOpen(true)}><Menu size={21}/></button><span>{group.label}</span><ChevronRight size={15}/>{selected?<a className="back-link" href="#pools"><ArrowLeft size={14}/>Все DNS-пулы</a>:<strong>{pageNames[page]}</strong>}</div>
     <div className="topbar-tools"><a className="topbar-live" href="#agents"><span className={`tiny-dot ${shell?.agent_healthy?'':'off'}`}/>{shell?checkerCount(shell):'Чекеры: —'}<ChevronRight size={14}/></a><button className="button secondary" onClick={()=>void refresh()} aria-label="Обновить" disabled={loading||page==='servers'&&managedServers.loading}><RefreshCw size={16} className={loading||page==='servers'&&managedServers.loading?'spin':''}/><span>Обновить</span></button></div></header>
    <div className="content" id="workspace-content" tabIndex={-1}><div className="page-heading"><div>
-     <h1>{page==='pools'&&selected?selected.name:pageNames[page]}</h1>
+     <h1 ref={pageHeading} tabIndex={-1}>{heading}</h1>
      <p>{page==='overview'?'Состояние DNS-пулов и результаты проверок из России.':page==='pools'&&selected?selected.hostname:page==='pools'?'A-записи, узлы и правила восстановления.':page==='events'?'Проверки, изменения DNS и действия администратора.':page==='agents'?'Точки проверки и маршруты подключения.':page==='servers'?'SSH-доступ и запуск ролей Ansible.':'Подключения сервисов, Ansible и уведомления.'}</p>
     </div>{(page==='overview'||page==='pools'&&!poolId)&&<div className="heading-actions"><button className="button primary" onClick={()=>setModal({type:'pool'})}><Plus size={17}/>Создать пул</button></div>}</div>
     {notice&&<div className={`notice ${notice.error?'error':'success'}`} role={notice.error?'alert':'status'}>{notice.error?<TriangleAlert size={18}/>:<CheckCircle2 size={18}/>}<span>{notice.message}</span><IconButton label="Закрыть уведомление" onClick={()=>setNotice(null)}><X size={16}/></IconButton></div>}
     {loadError&&<ErrorBox message={loadError}/>}
     {loading&&(page==='pools'&&!poolsLoaded||page==='settings'&&!settings)&&<div className="panel initial-loading"><Spinner label="Загрузка…"/></div>}
-    {page==='agents'&&<AgentsPage agents={agents} loading={loading} onAuthError={handleFailure}/>}
+    {page==='agents'&&<AgentsPage agents={agents} selectedID={route.agentId} loading={loading} onAuthError={handleFailure}/>}
     {page==='servers'&&<ManagedServersPage {...managedServers} onAuthError={handleFailure}/>}
-    {page==='overview'&&<><div className="metric-grid" aria-label="Сводка мониторинга">
+    {page==='overview'&&<><dl className="metric-grid" aria-label="Сводка мониторинга">
      <Metric label="DNS-пулы" value={overview?.pools} icon={<Network size={18}/>}/>
      <Metric label="Узлы в мониторинге" value={overview?.targets} icon={<Server size={18}/>}/>
      <Metric label="Доступные узлы" value={overview?.healthy} icon={<HeartPulse size={18}/>} tone="green"/>
      <Metric label="Исключены из DNS" value={overview?.excluded} icon={<ShieldOff size={18}/>} tone="amber"/>
-     </div>
+     </dl>
      {overview&&!overview.agent_healthy&&<div className="agent-banner"><Activity size={22}/><div><h3>{overview.agent_last_seen?'Нет готовых чекеров':'Подключите агента в России'}</h3><p>Для проверки узлов нужен агент с доступной контрольной связью.</p></div><a className="button secondary" href="#agents">Открыть агентов<ArrowRight size={16}/></a></div>}
-     {poolsLoaded&&<div className="panel"><PanelHeading title="DNS-пулы" action={<a className="button text" href="#pools">Все пулы<ArrowRight size={16}/></a>}/><PoolTable pools={pools} compact onSelect={openPool} onCreate={()=>setModal({type:'pool'})}/></div>}
+     {poolsLoaded&&<div className="panel"><PanelHeading title="DNS-пулы" action={<a className="button text" href="#pools">Все пулы<ArrowRight size={16}/></a>}/><PoolTable pools={pools} compact onCreate={()=>setModal({type:'pool'})}/></div>}
      {!overviewListsReady&&<div className="panel panel-loading" role="status"><Spinner label="Загрузка DNS-пулов…"/></div>}
-     {overviewListsReady&&<div className="overview-bottom"><div className="panel events-panel"><PanelHeading title="Последние события" action={<button className="button text" onClick={()=>navigate('events')}>Открыть журнал<ArrowRight size={16}/></button>}/>{eventError?<ErrorBox message={eventError}/>:eventLoading&&!events.length?<div className="panel-loading"><Spinner/></div>:<EventList events={events} pools={pools} compact/>}</div><div className="panel integrations-panel"><PanelHeading title="Подключения"/><IntegrationRow name="Cloudflare" detail="Управление A-записями" icon={<Cloud size={22}/>} configured={overview?.cloudflare_configured}/><IntegrationRow name="Remnawave" detail="Импорт узлов и хостов" icon={<Network size={22}/>} configured={overview?.remnawave_configured}/><div className="integration-footer"><button className="button secondary full" onClick={()=>navigate('settings')}><Settings2 size={16}/>Настроить подключения</button></div></div></div>}
+     {overviewListsReady&&<div className="overview-bottom"><div className="panel events-panel"><PanelHeading title="Последние события" action={<a className="button text" href="#events">Открыть журнал<ArrowRight size={16}/></a>}/>{eventError?<ErrorBox message={eventError}/>:eventLoading&&!events.length?<div className="panel-loading"><Spinner/></div>:<EventList events={events} pools={pools} compact/>}</div><div className="panel integrations-panel"><PanelHeading title="Подключения"/><IntegrationRow name="Cloudflare" detail="Управление A-записями" icon={<Cloud size={22}/>} configured={overview?.cloudflare_configured}/><IntegrationRow name="Remnawave" detail="Импорт узлов и хостов" icon={<Network size={22}/>} configured={overview?.remnawave_configured}/><div className="integration-footer"><a className="button secondary full" href="#settings"><Settings2 size={16}/>Настроить подключения</a></div></div></div>}
     </>}
-    {page==='pools'&&poolsLoaded&&(selected?<><PoolDetail key={selected.id} pool={selected} targets={targets} targetsLoading={targetsLoading} targetsError={currentTargets?.error} targetId={targetId} checkProgress={manualCheck&&checkSummary&&<PoolCheckProgress run={manualCheck} summary={checkSummary} waiting={waitingForChecks}/>} busy={busyKeys} onEdit={()=>setModal({type:'pool',pool:selected})} onDelete={()=>deletePool(selected)} onProfile={()=>setModal({type:'profile',pool:selected})} onAdd={()=>setModal({type:'target',pool:selected})} onImport={()=>setModal({type:'import',pool:selected})} onToggle={()=>togglePool(selected)} onSync={()=>void run(`${selected.id}-sync`,()=>api<{added:number;message:string}>(`/pools/${selected.id}/sync`,json('POST')),result=>{const data=result as {added:number;message:string};return `${data.message} Добавлено: ${data.added}.`;})} onCheck={()=>{if(selected.profile_configured)void checkPool(selected);else setModal({type:'profile',pool:selected,checkAfterSave:true});}} onTargetAction={targetAction}/></>:poolId?<div className="panel"><Empty title="DNS-пул не найден" description="Возможно, пул удалён." action={<button className="button secondary" onClick={()=>navigate('pools')}>Все DNS-пулы</button>}/></div>:<div className="panel"><PoolTable pools={pools} onSelect={openPool} onEdit={pool=>setModal({type:'pool',pool})} onToggle={togglePool} onDelete={deletePool} busy={busyKeys} onCreate={()=>setModal({type:'pool'})}/></div>)}
+    {page==='pools'&&poolsLoaded&&(selected?<><PoolDetail key={selected.id} pool={selected} targets={targets} targetsLoading={targetsLoading} targetsError={currentTargets?.error} targetId={targetId} checkProgress={manualCheck&&checkSummary&&<PoolCheckProgress run={manualCheck} summary={checkSummary} waiting={waitingForChecks}/>} busy={busyKeys} onEdit={()=>setModal({type:'pool',pool:selected})} onDelete={()=>deletePool(selected)} onProfile={()=>setModal({type:'profile',pool:selected})} onAdd={()=>setModal({type:'target',pool:selected})} onImport={()=>setModal({type:'import',pool:selected})} onToggle={()=>togglePool(selected)} onSync={()=>void run(`${selected.id}-sync`,()=>api<{added:number;message:string}>(`/pools/${selected.id}/sync`,json('POST')),result=>{const data=result as {added:number;message:string};return `${data.message} Добавлено: ${data.added}.`;})} onCheck={()=>{if(selected.profile_configured)void checkPool(selected);else setModal({type:'profile',pool:selected,checkAfterSave:true});}} onTargetAction={targetAction}/></>:poolId?<div className="panel"><Empty title="DNS-пул не найден" description="Возможно, пул удалён." action={<a className="button secondary" href="#pools">Все DNS-пулы</a>}/></div>:<div className="panel"><PoolTable pools={pools} onEdit={pool=>setModal({type:'pool',pool})} onToggle={togglePool} onDelete={deletePool} busy={busyKeys} onCreate={()=>setModal({type:'pool'})}/></div>)}
     {page==='events'&&<EventsPage pools={pools} onAuthError={handleFailure} refresh={eventsRefresh}/>}
     {page==='settings'&&settings&&<SettingsView settings={settings} ansibleRevision={settingsRevision} section={route.settingsSection??'integrations'} onSaved={async message=>{setNotice({message,error:false});await load(true);}} onAuthError={handleFailure}/>}
     <footer className="content-footer"><span>{updated?`Данные обновлены в ${updated.toLocaleTimeString('ru-RU')}`:'Ожидаем данные сервера'}</span></footer>
@@ -350,7 +372,7 @@ export default function App(){
 }
 
 function Metric({label,value,icon,tone='neutral'}:{label:string;value:number|undefined;icon:ReactNode;tone?:string}){
- return <div className={`metric ${tone}`}><div className="metric-top">{icon}<span>{label}</span></div><strong className="metric-value">{value??'—'}</strong></div>;
+ return <div className={`metric ${tone}`}><dt className="metric-top"><span>{label}</span>{icon}</dt><dd className="metric-value">{value??'—'}</dd></div>;
 }
 function PanelHeading({title,description,action}:{title:string;description?:string;action?:ReactNode}){return <div className="panel-heading"><div><h2>{title}</h2>{description&&<p>{description}</p>}</div>{action}</div>}
 function IntegrationRow({name,detail,icon,configured}:{name:string;detail:string;icon:ReactNode;configured?:boolean}){return <div className="integration-row"><div className={`integration-icon ${name==='Cloudflare'?'orange':'brand-green'}`}>{icon}</div><div><h3>{name}</h3><p>{detail}</p></div><Badge tone={configured?'green':'muted'}>{configured===undefined?'—':configured?'Подключён':'Не настроен'}</Badge></div>}
