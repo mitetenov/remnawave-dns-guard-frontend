@@ -30,7 +30,6 @@ export function TargetCards({targets,pool,statusNames,onAction,busy,targetId}:{t
       <span className="target-cell-label">Состояние узла</span>
       <span className={`badge ${statusTone(target.status)}`}><span className="badge-dot"/>{statusNames[target.status]}</span>
       {target.last_error&&<p className="target-error">{target.last_error}</p>}
-      {target.id===targetId&&<a className="target-event-link" href={eventsHash(pool.id,target.id)}>События узла</a>}
      </div>
      <div className="target-cell"><span className="target-cell-label">DNS</span><TargetDNS target={target}/></div>
      <div className="target-cell">
@@ -46,12 +45,14 @@ export function TargetCards({targets,pool,statusNames,onAction,busy,targetId}:{t
       {target.last_checked_at?<time className="table-date" dateTime={target.last_checked_at}>{lastCheckFormat.format(new Date(target.last_checked_at))}</time>:<span className="table-date">Ещё не было</span>}
       {target.last_latency_ms!=null&&<span className="target-latency mono" title="Задержка">{Math.round(target.last_latency_ms)} мс</span>}
      </div>
-     <div className="target-row-actions">
+     <details className="node-actions"><summary>Действия</summary><div className="target-row-actions">
       <button className="icon-button" title="Редактировать узел" aria-label="Редактировать узел" disabled={pending||!!target.dns_pending_action} onClick={()=>onAction(target,'edit')}><Pencil size={16}/><span>Редактировать</span></button>
       <button className="icon-button" title={toggleLabel} aria-label={toggleLabel} disabled={changeBlocked} onClick={()=>onAction(target,target.manual_enabled?'disable':'enable')}><Toggle className={pending?'spin':undefined} size={16}/><span>{target.manual_enabled?'Отключить':'Включить'}</span></button>
       <button className="icon-button danger-hover" title="Удалить узел из пула" aria-label="Удалить узел из пула" disabled={changeBlocked} onClick={()=>onAction(target,'delete')}><Trash2 size={16}/><span>Удалить</span></button>
+     </div></details>
+     <div className="node-tools"><details className="node-diagnostics"><summary>Проверки и диагностика{target.bridge?' моста':''}</summary><BridgePath target={target} pool={pool} disabled={pending} onConfigure={()=>onAction(target,'bridge')}/></details>
+      <a className="target-event-link" href={eventsHash(pool.id,target.id)}>События узла</a>
      </div>
-     <BridgePath target={target} pool={pool} disabled={pending} onConfigure={()=>onAction(target,'bridge')}/>
     </li>;
    })}
   </ul>

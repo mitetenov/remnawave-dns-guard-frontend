@@ -98,7 +98,7 @@ describe('pool route polling',()=>{
   window.location.hash='#pools/one';
   await render();
   expect(targetRequest).toHaveBeenCalledTimes(1);
-  const agents=[...container.querySelectorAll('nav button')].find(button=>button.textContent?.startsWith('Агенты'));
+  const agents=[...container.querySelectorAll('nav a')].find(button=>button.textContent?.startsWith('Агенты'));
   await act(async()=>agents?.dispatchEvent(new MouseEvent('click',{bubbles:true})));
   expect(targetRequest.mock.calls[0][0]?.aborted).toBe(true);
   await backgroundRefresh();
