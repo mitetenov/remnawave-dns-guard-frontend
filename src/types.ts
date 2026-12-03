@@ -13,7 +13,7 @@ export interface BridgeObservation {
  agent_id:string; outcome:'success'|'failure'|'unknown'|null; reason:string|null; checked_at:string|null; fresh:boolean;
 }
 export interface BridgeHealth extends BridgeConfig {
- observer_online:boolean; observer_healthy:boolean; ingress:BridgeObservation[]; upstream:BridgeObservation|null;
+ observer_online:boolean; observer_healthy:boolean; ingress:BridgeObservation[]; direct_node?:BridgeObservation[]; upstream:BridgeObservation|null;
 }
 export interface Target {bridge?:BridgeHealth;bridge_defaults?:{port:number;transport:'tcp'|'udp'};id:string;pool_id:string;name:string;ip:string;remnawave_uuid:string|null;manual_enabled:boolean;status:TargetStatus;dns_present:boolean;dns_uncertain:boolean;dns_pending_action:string|null;dns_error:string|null;dns_checked_at:string|null;dns_drift:boolean;probe_fresh:boolean;last_status:TargetStatus;failures:number;successes:number;last_checked_at:string|null;last_latency_ms:number|null;last_error:string|null;checks?:TargetCheck[];checkers_active?:number;checkers_checked?:number}
 export interface Overview {agents?:Checker[];agents_total?:number;agents_healthy?:number;pools:number;targets:number;healthy:number;excluded:number;agent_last_seen:string|null;agent_healthy:boolean;cloudflare_configured:boolean;remnawave_configured:boolean}
