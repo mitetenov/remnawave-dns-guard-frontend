@@ -66,7 +66,9 @@ function RoleDialog({server,onClose,onStarted,onAuthError}:{server:ManagedServer
  useEffect(()=>{
   const request=new AbortController();
   api<string[]>('/servers/roles',{signal:request.signal}).then(value=>{
-   if(!request.signal.aborted)setRoles(value);
+   if(request.signal.aborted)return;
+   setRoles(value);
+   if(value.length===1)setRole(value[0]);
   }).catch(error=>{if(!request.signal.aborted)setError(onAuthError(error));});
   return()=>request.abort();
  },[onAuthError]);
