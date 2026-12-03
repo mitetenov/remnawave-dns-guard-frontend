@@ -1,11 +1,11 @@
 import {useState} from 'react';
 import {ChevronDown,ChevronRight,Globe,KeyRound,Network,Pause,Play,Plus,Search,Settings2,Trash2,TriangleAlert} from 'lucide-react';
 import type {Pool} from './types';
+import {poolHash} from './navigation';
 import {PoolTargetCount} from './PoolTargetCount';
 
 interface CommonProps {
  pools:Pool[];
- onSelect:(pool:Pool)=>void;
  onCreate:()=>void;
 }
 type PoolTableProps=CommonProps&({compact:true}|{
@@ -32,7 +32,7 @@ function poolAlert(pool:Pool){
 }
 
 export function PoolTable(props:PoolTableProps){
- const {pools,onSelect,onCreate}=props;
+ const {pools,onCreate}=props;
  const [search,setSearch]=useState('');
  if(!pools.length)return <div className="empty"><Network size={26}/><h3>DNS-пулов пока нет</h3>
   <p>Создайте пул для DNS-имени, затем добавьте узлы и профиль проверки.</p>
@@ -49,8 +49,8 @@ export function PoolTable(props:PoolTableProps){
   {visible.length?<table className="pool-directory"><thead><tr><th>Пул / DNS-имя</th><th>Активные узлы</th><th>Автоматизация</th>
    {!props.compact&&<th><span className="sr-only">Управление</span></th>}</tr></thead>
    <tbody>{visible.map(({pool,alert})=><tr key={pool.id}>
-    <td className="pool-identity"><button className="pool-name" onClick={()=>onSelect(pool)}>
-     <span className="pool-symbol"><Globe size={18}/></span><span><strong>{pool.name}</strong><small className="mono">{pool.hostname}</small></span><ChevronRight size={15}/></button>
+    <td className="pool-identity"><a className="pool-name" href={poolHash(pool.id)}>
+     <span className="pool-symbol"><Globe size={18}/></span><span><strong>{pool.name}</strong><small className="mono">{pool.hostname}</small></span><ChevronRight size={15}/></a>
      {alert&&<span className="pool-alert"><TriangleAlert size={13}/>{alert}</span>}
      {!pool.profile_configured&&<span className="profile-missing"><KeyRound size={12}/>Нет профиля</span>}</td>
     <td data-label="Активные узлы"><PoolTargetCount summary={pool.target_summary}/></td>

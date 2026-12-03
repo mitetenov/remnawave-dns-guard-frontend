@@ -119,10 +119,36 @@ describe('pool route polling',()=>{
   expect(document.activeElement?.id).toBe('pool-target-linked');
   expect(container.querySelectorAll('[aria-label="Редактировать узел"]')).toHaveLength(1);
   expect(container.querySelector('a[href="#events?pool_id=one&target_id=linked"]')).not.toBeNull();
-  const back=container.querySelector<HTMLButtonElement>('.back-link');
-  await act(async()=>back?.click());
+  const back=container.querySelector<HTMLAnchorElement>('.back-link');
+  await act(async()=>{back?.click();await vi.advanceTimersByTimeAsync(5);});
   expect(window.location.hash).toBe('#pools');
   expect(container.querySelector('#pool-target-linked')).toBeNull();
+ });
+ it('keeps the active field focused during polling and identifies the open pool in the tab',async()=>{
+  const namedPool={...pool,id:'edge/one'};
+  mockRequests(async()=>[namedPool]);
+  await render();
+  const search=container.querySelector<HTMLInputElement>('[aria-label="Поиск пулов"]')!;
+  search.focus();
+  await backgroundRefresh();
+  expect(document.activeElement).toBe(search);
+  const link=container.querySelector<HTMLAnchorElement>('.pool-name')!;
+  expect(link.getAttribute('href')).toBe('#pools/edge%2Fone');
+  await act(async()=>{link.click();await vi.advanceTimersByTimeAsync(5);});
+  expect(document.activeElement).toBe(container.querySelector('h1'));
+  expect(document.title).toBe('Original snapshot · DNS Guard');
+  await act(async()=>container.querySelector<HTMLButtonElement>('.user-button')!.click());
+  expect(document.title).toBe('DNS Guard · панель управления');
+ });
+ it('focuses the new heading after selecting a mobile menu destination',async()=>{
+  vi.stubGlobal('matchMedia',()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}));
+  mockRequests(async()=>[pool]);
+  await render();
+  await act(async()=>container.querySelector<HTMLButtonElement>('.mobile-menu')!.click());
+  await act(async()=>container.querySelector<HTMLAnchorElement>('.workspace-nav a[href="#overview"]')!.click());
+  expect(container.querySelector('aside')?.hasAttribute('inert')).toBe(true);
+  expect(document.activeElement).toBe(container.querySelector('h1'));
+  expect(document.title).toBe('Обзор DNS-пулов · DNS Guard');
  });
  it('moves focus into the mobile menu, traps it and restores it on Escape',async()=>{
   vi.stubGlobal('matchMedia',()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}));

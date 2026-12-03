@@ -6,7 +6,7 @@ import type {Pool} from './types';
 const noop=()=>{};
 function render(summary:Pool['target_summary']) {
  const pool={id:'pool-1',name:'Finland',hostname:'vpn.example.com',target_summary:summary} as Pool;
- return renderToStaticMarkup(<PoolTable pools={[pool]} onSelect={noop} onEdit={noop} onToggle={noop} onDelete={noop} onCreate={noop} busy={new Set()}/>);
+ return renderToStaticMarkup(<PoolTable pools={[pool]} onEdit={noop} onToggle={noop} onDelete={noop} onCreate={noop} busy={new Set()}/>);
 }
 
 describe('active DNS nodes in pool rows',()=>{
@@ -37,7 +37,7 @@ it('shows warnings first on the overview while keeping the full directory order'
   id:String(index),name:`Pool ${index}`,hostname:`host-${index}.example.org`,dns_error:index===6?'timeout':null,
   profile_configured:true,
  }) as Pool);
- const common={pools,onSelect:noop,onCreate:noop};
+ const common={pools,onCreate:noop};
  const overview=renderToStaticMarkup(<PoolTable {...common} compact/>);
  expect(overview).toContain('Ошибка DNS');
  expect(overview.indexOf('Pool 6')).toBeLessThan(overview.indexOf('Pool 0'));
