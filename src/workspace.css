@@ -177,7 +177,7 @@ details[open] > summary > .lucide-chevron-down { transform: rotate(180deg); }
 .node-sources:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--inset); }
 .node-actions > summary { min-height: 36px; color: var(--teal); font-size: 13px; padding: 6px 0; }
 .node-actions .target-row-actions { display: grid; gap: 2px; }
-.node-actions .icon-button { width: auto; height: auto; min-height: 32px; gap: 5px; justify-content: start; color: var(--ink); font-size: 12px; }
+.node-actions .icon-button { width: auto; height: auto; min-height: 32px; padding-inline: 10px; gap: 5px; justify-content: start; color: var(--ink); font-size: 12px; }
 .node-actions .icon-button > span { display: inline; }
 @media (max-width: 1000px) {
   .node-actions { grid-column: 1/-1; }
