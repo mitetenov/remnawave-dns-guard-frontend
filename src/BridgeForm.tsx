@@ -15,7 +15,7 @@ export function BridgeForm({target,onClose,onSaved}:{target:Target;onClose:()=>v
   if(enabled&&!isPublicIPv4(server_ip.trim())){setError('Укажите публичный IPv4 конечного сервера.');return;}
   setBusy(true);setError('');
   try{
-   await api(`/targets/${target.id}/bridge`,enabled?json('PUT',{agent_id:agent_id.trim(),server_ip:server_ip.trim(),server_port,ingress_port,transport}):json('DELETE'));
+   await api(`/targets/${encodeURIComponent(target.id)}/bridge`,enabled?json('PUT',{agent_id:agent_id.trim(),server_ip:server_ip.trim(),server_port,ingress_port,transport}):json('DELETE'));
    await onSaved();
   }catch(cause){setError(cause instanceof Error?cause.message:'Не удалось сохранить диагностику.');}
   finally{setBusy(false);}

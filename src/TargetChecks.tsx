@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import type {Pool,Target} from './types';
+import {probeReason} from './serverText';
 
 export function TargetChecks({target,pool}:{target:Target;pool:Pool}){
  const [open,setOpen]=useState(false);
@@ -11,7 +12,7 @@ export function TargetChecks({target,pool}:{target:Target;pool:Pool}){
    <small>Сбои: {check.failures}/{pool.failure_threshold} · Успехи: {check.successes}/{pool.recovery_threshold}</small>
    {check.last_checked_at&&<time dateTime={check.last_checked_at}>{new Date(check.last_checked_at).toLocaleString('ru-RU')}</time>}
    {check.last_latency_ms!==null&&<small>{Math.round(check.last_latency_ms)} мс</small>}
-   {check.last_error&&<small>{check.last_error}</small>}
+   {check.last_error&&<small>{probeReason(check.last_error)}</small>}
    {(['direct','socks5'] as const).map(route=>{
     const result=check.routes?.[route];
     if(!result)return null;

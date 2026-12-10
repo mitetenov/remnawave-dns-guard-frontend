@@ -5,3 +5,8 @@
 .events-history-note{margin:0;padding:10px 20px;color:var(--muted);font-size:11px;border-bottom:1px solid var(--border)}
 .event-meta a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
 .event-meta a:hover{color:var(--teal)}
+#event-search{flex:1 1 180px;min-width:150px;min-height:37px;font-size:13px}
+#target-filter{max-width:260px}
+.events-period{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted,#768da5)}
+.events-period input{min-height:37px;font-size:13px;color-scheme:dark}
+@media (max-width:760px){.events-period{flex:1 1 100%}.events-period input{flex:1;min-width:0}}
