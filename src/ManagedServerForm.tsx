@@ -10,6 +10,9 @@ export interface ManagedServer {
  username:string;
  created_at:string;
  role:string|null;
+ playbook?:string|null;
+ inventory_group?:string|null;
+ template_name?:string|null;
  run_status:'running'|'complete'|'failed'|null;
  run_error:string|null;
  run_started_at:string|null;

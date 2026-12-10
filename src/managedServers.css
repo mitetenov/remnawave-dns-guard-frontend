@@ -14,3 +14,5 @@
 @media(max-width:520px){
  .managed-server-entry>.button{width:100%}
 }
+.managed-run-modes{margin-bottom:18px}
+.managed-template-help,.managed-template-empty{margin:0;padding:0 20px 16px;color:var(--muted);font-size:13px}
