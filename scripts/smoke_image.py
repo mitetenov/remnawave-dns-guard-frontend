@@ -52,12 +52,18 @@ def main(image):
         assert len(body) > 1000
         assert "immutable" in ", ".join(asset_headers.get_all("Cache-Control", []))
         assert asset_headers["X-Content-Type-Options"] == "nosniff"
+        request = urllib.request.Request(base + asset.group(1).decode(), headers={"Accept-Encoding": "gzip"})
+        with urllib.request.urlopen(request, timeout=3) as response:
+            compressed = response.read()
+            assert response.headers["Content-Encoding"] == "gzip", "JavaScript is served uncompressed"
+            assert "Accept-Encoding" in response.headers.get("Vary", "")
+        assert len(compressed) < len(body) / 2
         fallback, _ = get("/client-side-route")
         assert fallback == html
         assert proxy == b'{"upstream":"fixture"}'
         assert proxy_headers["Cache-Control"] == "no-store"
         assert proxy_headers["X-Frame-Options"] == "DENY"
-        print("Frontend image: HTML, assets, SPA fallback, security headers and API proxy passed")
+        print("Frontend image: HTML, assets, gzip, SPA fallback, security headers and API proxy passed")
     except Exception:
         subprocess.run(["docker", "logs", frontend], check=False)
         subprocess.run(["docker", "logs", upstream], check=False)

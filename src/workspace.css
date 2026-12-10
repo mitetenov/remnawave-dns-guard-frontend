@@ -205,3 +205,35 @@ details[open] > summary > .lucide-chevron-down { transform: rotate(180deg); }
 }
 
 .pool-list-limit { padding: 10px 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+
+/* The account card is informational; only the explicit button signs out. */
+.user-card { display: flex; align-items: center; gap: 10px; padding: 6px; min-width: 0; }
+.user-card-name { min-width: 0; flex: 1; }
+.user-card strong { display: block; font-size: 12px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-card small { display: block; margin-top: 3px; font-size: 10px; color: var(--muted); }
+.logout-button { flex-shrink: 0; }
+
+/* Headings and the content region receive programmatic focus for screen
+   readers after navigation; they are not controls and need no focus ring. */
+h1[tabindex="-1"]:focus, #workspace-content:focus { outline: none; }
+
+/* First-run checklist on the overview. */
+.setup-checklist { margin-bottom: 24px; }
+.setup-checklist ol { list-style: none; margin: 0; padding: 0 20px 8px; }
+.setup-checklist li { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--border); }
+.setup-checklist li:first-child { border-top: 0; }
+.setup-checklist li > div { flex: 1; min-width: 0; }
+.setup-checklist h3 { font-size: 13px; font-weight: 600; color: var(--ink); }
+.setup-checklist p { margin-top: 3px; font-size: 12px; color: var(--muted); }
+.setup-checklist li.done h3 { color: var(--muted); text-decoration: line-through; }
+.setup-mark { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; border: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 600; }
+.setup-checklist li.done .setup-mark { border-color: #2a574d; background: #173c33; color: var(--teal); }
+.setup-checklist li.current .setup-mark { border-color: var(--teal); color: var(--teal); }
+@media (max-width: 760px) { .setup-checklist li { flex-wrap: wrap; } .setup-checklist li > div { flex-basis: calc(100% - 42px); } .setup-checklist li > .button { margin-left: 42px; } }
+
+/* Integration test/disconnect controls. */
+.integration-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.danger-text { color: var(--red); }
+.disconnect-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; padding: 12px; border: 1px solid #633545; border-radius: 8px; background: #302128; color: #f1a2ae; font-size: 12px; }
+.disconnect-confirm > span { flex: 1 1 260px; }
+.inline-link { color: var(--teal); text-decoration: underline; }

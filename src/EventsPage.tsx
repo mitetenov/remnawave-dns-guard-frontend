@@ -1,18 +1,23 @@
 import {useEffect,useRef,useState} from 'react';
-import {Activity,ArrowDown,Globe,Info,LoaderCircle,Settings2,SlidersHorizontal,Terminal,TriangleAlert,X} from 'lucide-react';
+import {ArrowDown,LoaderCircle,SlidersHorizontal,TriangleAlert,X} from 'lucide-react';
 import {api} from './api';
-import {eventsHash,poolHash} from './navigation';
-import type {GuardEvent,Pool} from './types';
+import {eventsHash} from './navigation';
+import type {GuardEvent,Pool,Target} from './types';
+import {EventList} from './EventList';
 import './events.css';
+
+export {EventList};
 
 export interface EventsRefresh {sequence:number;quiet:boolean}
 interface EventPage {events:GuardEvent[];next_cursor:string|null}
 interface EventJournal extends EventPage {showingHistory:boolean}
 
-const eventDate=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const eventTypes={check:'Проверка',dns:'DNS',manual:'Вручную',system:'Система'} as const;
-const eventLevels={info:'Информация',warning:'Предупреждение',error:'Ошибка'} as const;
 const emptyJournal:EventJournal={events:[],next_cursor:null,showingHistory:false};
+
+const searchDelay=400;
+
+// A calendar date from <input type="date"> at local midnight.
+function dayStart(value:string){return new Date(`${value}T00:00:00`);}
 
 function scopeFromHash(){
  const hash=window.location.hash;
@@ -23,8 +28,10 @@ function scopeFromHash(){
 
 export function EventsPage({pools,onAuthError,refresh}:{pools:Pool[];onAuthError:(error:unknown)=>string;refresh:EventsRefresh}){
  const [scope,setScope]=useState(scopeFromHash);
- const [targetInput,setTargetInput]=useState(scope.targetId);
  const [level,setLevel]=useState(''),[type,setType]=useState('');
+ const [search,setSearch]=useState(''),[appliedSearch,setAppliedSearch]=useState('');
+ const [from,setFrom]=useState(''),[to,setTo]=useState('');
+ const [targets,setTargets]=useState<Target[]>([]);
  const [page,setPage]=useState<EventJournal>(emptyJournal);
  const [loading,setLoading]=useState(true),[loadingMore,setLoadingMore]=useState(false),[error,setError]=useState('');
  const previousPath=useRef('');
@@ -34,26 +41,40 @@ export function EventsPage({pools,onAuthError,refresh}:{pools:Pool[];onAuthError
 
  function changeScope(poolId:string,targetId:string){
   setScope({poolId,targetId});
-  setTargetInput(targetId);
   window.location.hash=eventsHash(poolId,targetId);
  }
 
  useEffect(()=>{
   function readScope(){
-   const current=scopeFromHash();
-   setScope(current);
-   setTargetInput(current.targetId);
+   setScope(scopeFromHash());
   }
   window.addEventListener('hashchange',readScope);
   return()=>window.removeEventListener('hashchange',readScope);
  },[]);
  useEffect(()=>()=>moreRequest.current?.abort(),[]);
+ // Search as the user types, without a request per keystroke.
+ useEffect(()=>{
+  const timer=window.setTimeout(()=>setAppliedSearch(search.trim()),searchDelay);
+  return()=>window.clearTimeout(timer);
+ },[search]);
+ useEffect(()=>{
+  setTargets([]);
+  if(!scope.poolId)return;
+  const controller=new AbortController();
+  api<Target[]>(`/pools/${encodeURIComponent(scope.poolId)}/targets`,{signal:controller.signal})
+   .then(items=>{if(!controller.signal.aborted)setTargets(items);})
+   .catch(()=>{});
+  return()=>controller.abort();
+ },[scope.poolId]);
 
  const query=new URLSearchParams({limit:'100',paginated:'1'});
  if(level)query.set('level',level);
  if(type)query.set('type',type);
  if(scope.poolId)query.set('pool_id',scope.poolId);
  if(scope.targetId)query.set('target_id',scope.targetId);
+ if(appliedSearch)query.set('q',appliedSearch);
+ if(from)query.set('since',dayStart(from).toISOString());
+ if(to){const end=dayStart(to);end.setDate(end.getDate()+1);query.set('until',end.toISOString());}
  const path=`/events?${query}`;
 
  useEffect(()=>{
@@ -139,19 +160,28 @@ export function EventsPage({pools,onAuthError,refresh}:{pools:Pool[];onAuthError
     {scope.poolId&&!hasPool&&<option value={scope.poolId}>Пул из ссылки</option>}
     {pools.map(pool=><option key={pool.id} value={pool.id}>{pool.name}</option>)}
    </select>
-   <form className="events-target-filter" onSubmit={e=>{e.preventDefault();changeScope(scope.poolId,targetInput.trim());}}>
-    <label className="sr-only" htmlFor="target-filter">ID узла</label>
-    <input id="target-filter" value={targetInput} onChange={e=>setTargetInput(e.target.value)} placeholder="ID узла" spellCheck={false}/>
-    <button className="button secondary" type="submit" disabled={targetInput.trim()===scope.targetId}>Применить</button>
-   </form>
-   {(level||type||scope.poolId||scope.targetId||targetInput)&&<button className="button text" onClick={()=>{setLevel('');setType('');changeScope('','');}}>Сбросить<X size={14}/></button>}
+   <label className="sr-only" htmlFor="target-filter">Узел</label>
+   <select id="target-filter" value={scope.targetId} disabled={!scope.poolId&&!scope.targetId} onChange={e=>changeScope(scope.poolId,e.target.value)}>
+    <option value="">{scope.poolId?'Все узлы':'Сначала выберите пул'}</option>
+    {scope.targetId&&!targets.some(target=>target.id===scope.targetId)&&<option value={scope.targetId}>Узел из ссылки</option>}
+    {targets.map(target=><option key={target.id} value={target.id}>{target.name} · {target.ip}</option>)}
+   </select>
+   <label className="sr-only" htmlFor="event-search">Поиск по тексту</label>
+   <input id="event-search" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Агент, IP или имя" title="Поиск по агенту, IP-адресу, имени узла или пула" maxLength={200}/>
+   <span className="events-period">
+    <label htmlFor="event-from">С</label>
+    <input id="event-from" type="date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/>
+    <label htmlFor="event-to">по</label>
+    <input id="event-to" type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/>
+   </span>
+   {(level||type||scope.poolId||scope.targetId||search||from||to)&&<button className="button text" onClick={()=>{setLevel('');setType('');setSearch('');setAppliedSearch('');setFrom('');setTo('');changeScope('','');}}>Сбросить<X size={14}/></button>}
   </div>
   {error&&<div className="error-box" role="alert"><TriangleAlert size={18}/>{error}</div>}
   {!loading&&page.showingHistory&&<p className="events-history-note" role="status">Автообновление приостановлено. «Обновить» вернёт к новым событиям.</p>}
   <div aria-busy={loading||loadingMore}>
    {loading?<div className="panel-loading"><span className="loading-label"><LoaderCircle size={17} className="spin"/>Загрузка событий…</span></div>:
     error&&!page.events.length?null:
-    scope.targetId&&!page.events.length?<div className="empty"><h3>Пока нет событий по этому узлу</h3><p>Проверьте выбранные фильтры и ID узла.</p></div>:
+    scope.targetId&&!page.events.length?<div className="empty"><h3>Пока нет событий по этому узлу</h3><p>Проверьте выбранные фильтры и период.</p></div>:
     <EventList events={page.events} pools={pools}/>}
    {!loading&&page.next_cursor&&<div className="events-pagination">
     <button type="button" className="button secondary" onClick={()=>void loadOlder()} disabled={loadingMore}>
@@ -159,27 +189,5 @@ export function EventsPage({pools,onAuthError,refresh}:{pools:Pool[];onAuthError
     </button>
    </div>}
   </div>
- </div>;
-}
-
-export function EventList({events,pools,compact=false}:{events:GuardEvent[];pools:Pool[];compact?:boolean}){
- if(!events.length)return <div className="empty"><div className="empty-icon"><Terminal size={27}/></div><h3>Пока нет событий</h3><p>Здесь появятся результаты проверок, изменения DNS и действия администратора.</p></div>;
- const poolNames=new Map(pools.map(pool=>[pool.id,pool.name]));
- return <div className={`event-list ${compact?'compact':''}`}>
-  {events.map(event=><article className="event" key={event.id}>
-   <span className={`event-icon ${event.level}`} aria-hidden="true">
-    {event.level==='error'?<TriangleAlert size={17}/>:event.type==='dns'?<Globe size={17}/>:event.type==='check'?<Activity size={17}/>:event.type==='manual'?<Settings2 size={17}/>:<Info size={17}/>}
-   </span>
-   <div className="event-main">
-    <div className="event-message">{event.message}</div>
-    <div className="event-meta">
-     <span className={`level-label ${event.level}`}>{eventLevels[event.level]}</span><span>·</span><span>{eventTypes[event.type]}</span>
-     {event.pool_id&&<><span>·</span><span>{poolNames.get(event.pool_id)||'Пул удалён'}</span></>}
-     {event.pool_id&&event.target_id&&<><span>·</span><a href={poolHash(event.pool_id,event.target_id)}>Открыть узел</a></>}
-     {!compact&&event.target_id&&<><span>·</span><a href={eventsHash(event.pool_id??undefined,event.target_id)}>События узла</a></>}
-    </div>
-   </div>
-   <time dateTime={event.created_at}>{eventDate.format(new Date(event.created_at))}</time>
-  </article>)}
  </div>;
 }

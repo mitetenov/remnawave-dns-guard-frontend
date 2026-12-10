@@ -137,7 +137,7 @@ describe('pool route polling',()=>{
   await act(async()=>{link.click();await vi.advanceTimersByTimeAsync(5);});
   expect(document.activeElement).toBe(container.querySelector('h1'));
   expect(document.title).toBe('Original snapshot · DNS Guard');
-  await act(async()=>container.querySelector<HTMLButtonElement>('.user-button')!.click());
+  await act(async()=>container.querySelector<HTMLButtonElement>('.logout-button')!.click());
   expect(document.title).toBe('DNS Guard · панель управления');
  });
  it('focuses the new heading after selecting a mobile menu destination',async()=>{
@@ -164,10 +164,27 @@ describe('pool route polling',()=>{
   expect(menu.getAttribute('aria-modal')).toBe('true');
   expect(document.activeElement).toBe(close);
   await act(async()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',shiftKey:true,cancelable:true})));
-  expect(document.activeElement).toBe(menu.querySelector('.user-button'));
+  expect(document.activeElement).toBe(menu.querySelector('.logout-button'));
   await act(async()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'})));
   expect(main.hasAttribute('inert')).toBe(false);
   expect(menu.hasAttribute('inert')).toBe(true);
   expect(document.activeElement).toBe(open);
+ });
+ it('hides success notices after a while but keeps errors',async()=>{
+  mockRequests(async()=>[{...pool,automation_enabled:true}]);
+  await render();
+  const pause=()=>[...container.querySelectorAll('button')].find(button=>button.textContent?.includes('Приостановить'))!;
+  await act(async()=>pause().click());
+  expect(container.querySelector('.notice.success')?.textContent).toContain('Автоматизация приостановлена');
+  await act(async()=>{await vi.advanceTimersByTimeAsync(8000);});
+  expect(container.querySelector('.notice')).toBeNull();
+  const failing=vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation((async (path:string,options?:RequestInit)=>{
+   if(options?.method==='PATCH')throw new ApiError(502,'Cloudflare недоступен');
+   return failing(path,options);
+  }) as typeof api);
+  await act(async()=>pause().click());
+  await act(async()=>{await vi.advanceTimersByTimeAsync(9000);});
+  expect(container.querySelector('.notice.error')?.textContent).toContain('Cloudflare недоступен');
  });
 });
