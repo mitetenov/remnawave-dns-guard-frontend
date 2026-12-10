@@ -7,7 +7,7 @@ import {ManagedServersPage,useManagedServers} from './ManagedServersPage';
 
 vi.mock('./api',async importOriginal=>({...await importOriginal<typeof import('./api')>(),api:vi.fn()}));
 
-it('adds a server after fingerprint confirmation and offers current Ansible roles',async()=>{
+it('adds a server, runs a playbook with a template and offers current Ansible roles',async()=>{
  const container=document.createElement('div');
  document.body.append(container);
  const root=createRoot(container);
@@ -15,11 +15,16 @@ it('adds a server after fingerprint confirmation and offers current Ansible role
  const server={id:'added',host:'host.example',port:2222,username:'deploy',role:null,run_status:null};
  const knownKey={key:'ssh-ed25519 host-key',fingerprint:'SHA256:host-fingerprint'};
  const running={...server,role:'role_added_to_image',run_status:'running'};
+ const playbookRun={...server,role:null,playbook:'ssl_nodes.yml',inventory_group:'nodes_wl',template_name:'Финляндия',run_status:'complete'};
+ const templates=[{id:'fi',name:'Финляндия',variables:'nginx_node_domain: fi.example.com\nstack_node_secret_key: secret\n',created_at:'',updated_at:''}];
+ let runs=0;
  const formatError=(error:unknown)=>String(error);
  vi.mocked(api).mockImplementation(async(path,options)=>{
   if(path==='/servers/host-key')return knownKey as never;
   if(path==='/servers/roles')return ['docker','role_added_to_image'] as never;
-  if(path==='/servers/added/ansible')return running as never;
+  if(path==='/servers/playbooks')return [{name:'nodes.yml',groups:['nodes']},{name:'ssl_nodes.yml',groups:['nodes','nodes_wl']}] as never;
+  if(path==='/ansible/templates')return templates as never;
+  if(path==='/servers/added/ansible')return (runs++===0?playbookRun:running) as never;
   if(path==='/servers')return (options?.method==='POST'?server:[]) as never;
   throw new Error(`Unexpected request ${path}`);
  });
@@ -53,15 +58,40 @@ it('adds a server after fingerprint confirmation and offers current Ansible role
   await click('Подтвердить и добавить');
   expect(api).toHaveBeenCalledWith('/servers',json('POST',{address:'host.example:2222',username:'deploy',password:'temporary password',host_key:knownKey.key}));
   expect(container.textContent).toContain('deploy · SSH по ключу');
+  const choose=async(name:string,value:string)=>{
+   const select=container.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+   await act(async()=>{select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));});
+  };
+  const options=(name:string)=>[...container.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!.options].map(option=>option.value);
+  const type=async(value:string)=>{
+   const vars=container.querySelector('textarea[name="variables"]')!;
+   await act(async()=>{
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!.call(vars,value);
+    vars.dispatchEvent(new Event('input',{bubbles:true}));
+   });
+  };
   await click('Запустить Ansible');
-  const select=container.querySelector('select')!;
-  expect([...select.options].map(option=>option.value)).toEqual(['','docker','role_added_to_image']);
-  await act(async()=>{select.value='role_added_to_image';select.dispatchEvent(new Event('change',{bubbles:true}));});
-  const vars=container.querySelector('textarea[name="variables"]')!;
-  await act(async()=>{
-   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!.call(vars,'setup_enabled: true');
-   vars.dispatchEvent(new Event('input',{bubbles:true}));
-  });
+  expect(options('playbook')).toEqual(['','nodes.yml','ssl_nodes.yml']);
+  expect(options('template')).toEqual(['','fi']);
+  await choose('playbook','nodes.yml');
+  expect(container.querySelector('select[name="group"]')).toBeNull();
+  expect(container.textContent).toContain('Группа inventory: nodes');
+  await choose('playbook','ssl_nodes.yml');
+  expect(options('group')).toEqual(['','nodes','nodes_wl']);
+  expect(button('Запустить плейбук')?.disabled).toBe(true);
+  await choose('group','nodes_wl');
+  await choose('template','fi');
+  await type('nodes_warp_native: false');
+  await click('Запустить плейбук');
+  expect(api).toHaveBeenCalledWith('/servers/added/ansible',json('POST',{playbook:'ssl_nodes.yml',group:'nodes_wl',template_id:'fi',variables:'nodes_warp_native: false'}));
+  expect(container.textContent).toContain('ssl_nodes.yml → nodes_wl · шаблон «Финляндия» · Выполнена');
+  expect(container.textContent).toContain('nginx_node_domain, stack_node_secret_key');
+  expect(container.textContent).not.toContain('fi.example.com');
+  await click('Запустить Ansible');
+  await click('Отдельная роль');
+  expect(options('role')).toEqual(['','docker','role_added_to_image']);
+  await choose('role','role_added_to_image');
+  await type('setup_enabled: true');
   await click('Запустить роль');
   expect(api).toHaveBeenCalledWith('/servers/added/ansible',json('POST',{role:'role_added_to_image',variables:'setup_enabled: true'}));
   expect(container.textContent).toContain('role_added_to_image · Выполняется');

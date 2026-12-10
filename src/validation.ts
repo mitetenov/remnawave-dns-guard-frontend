@@ -38,6 +38,11 @@ const fieldLabels:Readonly<Record<string,string>>={
  enabled:'Уведомления Telegram',
  direct_enabled:'Проверять напрямую',
  socks5_enabled:'Проверять через SOCKS5',
+ role:'Роль Ansible',
+ playbook:'Плейбук',
+ group:'Группа inventory',
+ template_id:'Шаблон переменных',
+ variables:'Переменные YAML',
 };
 
 export function validationMessage(detail:string,path:string):string {
@@ -46,7 +51,7 @@ export function validationMessage(detail:string,path:string):string {
  const endpoint=path.split(/[?#]/)[0];
  const labels:Readonly<Record<string,string>>={
   ...fieldLabels,
-  name:/\/targets(?:\/|$)/.test(endpoint)?'Название узла':'Название пула',
+  name:/\/targets(?:\/|$)/.test(endpoint)?'Название узла':endpoint.startsWith('/ansible/templates')?'Название шаблона':'Название пула',
   url:/^\/agents\/[^/]+\/proxy(?:\/|$)/.test(endpoint)?'Прокси':'Ссылка на подписку',
   username:endpoint==='/servers'?'Логин':fieldLabels.username,
  };
