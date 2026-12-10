@@ -1,8 +1,9 @@
 import {useEffect,useState,type FormEvent} from 'react';
-import {CheckCircle2,LoaderCircle,Play,Plus,Server,TriangleAlert} from 'lucide-react';
+import {CheckCircle2,LoaderCircle,Play,Plus,ScrollText,Server,TriangleAlert} from 'lucide-react';
 import {api,json} from './api';
 import {ManagedServerForm,type ManagedServer} from './ManagedServerForm';
 import {Modal} from './Modal';
+import {ManagedServerLog} from './ManagedServerLog';
 import {ansibleSettingsHash} from './AnsibleSettings';
 import {AnsibleTemplates,type AnsibleTemplate} from './AnsibleTemplates';
 import './managedServers.css';
@@ -121,6 +122,11 @@ function RunDialog({server,onClose,onStarted,onAuthError}:{server:ManagedServer;
  </Modal>;
 }
 
+function runText(server:ManagedServer){
+ const target=server.playbook?server.playbook+(server.inventory_group?` → ${server.inventory_group}`:''):server.role??'';
+ return server.template_name?`${target} · шаблон «${server.template_name}»`:target;
+}
+
 function runLabel(server:ManagedServer){
  const target=server.playbook?server.playbook+(server.inventory_group?` → ${server.inventory_group}`:''):server.role;
  return <><code>{target}</code>{server.template_name&&<> · шаблон «{server.template_name}»</>}</>;
@@ -129,6 +135,7 @@ function runLabel(server:ManagedServer){
 export function ManagedServersPage({servers,loading,error,save,onAuthError}:ReturnType<typeof import('./managedServersData').useManagedServers>&{onAuthError:ReportError}){
  const [adding,setAdding]=useState(false);
  const [target,setTarget]=useState<ManagedServer|null>(null);
+ const [logServer,setLogServer]=useState<ManagedServer|null>(null);
  return <><section className="panel" aria-labelledby="managed-servers-title" aria-busy={loading}>
   <div className="panel-heading">
    <h2 id="managed-servers-title">Подключённые серверы</h2>
@@ -145,7 +152,10 @@ export function ManagedServersPage({servers,loading,error,save,onAuthError}:Retu
     <div className="managed-server-entry">
      <div className="integration-icon"><Server size={19}/></div>
      <div className="managed-server-address"><strong>{address(server)}</strong><small>{server.username} · SSH по ключу</small></div>
-     <button className="button secondary" disabled={server.run_status==='running'} onClick={()=>setTarget(server)}><Play size={16}/>Запустить Ansible</button>
+     <div className="managed-server-buttons">
+      {server.run_status&&<button className="button secondary" onClick={()=>setLogServer(server)}><ScrollText size={16}/>Журнал</button>}
+      <button className="button secondary" disabled={server.run_status==='running'} onClick={()=>setTarget(server)}><Play size={16}/>Запустить Ansible</button>
+     </div>
     </div>
     {server.run_status&&<div className="managed-server-run" role="status">
      {server.run_status==='running'?<LoaderCircle className="spin" size={16}/>:server.run_status==='complete'?<CheckCircle2 size={16}/>:<TriangleAlert size={16}/>}
@@ -154,7 +164,8 @@ export function ManagedServersPage({servers,loading,error,save,onAuthError}:Retu
    </li>)}
   </ul>}
   {adding&&<ManagedServerForm onClose={()=>setAdding(false)} onAdded={server=>{save(server);setAdding(false);}} onAuthError={onAuthError}/>}
-  {target&&<RunDialog key={target.id} server={target} onClose={()=>setTarget(null)} onStarted={server=>{save(server);setTarget(null);}} onAuthError={onAuthError}/>}
+  {target&&<RunDialog key={target.id} server={target} onClose={()=>setTarget(null)} onStarted={server=>{save(server);setTarget(null);setLogServer(server);}} onAuthError={onAuthError}/>}
+  {logServer&&<ManagedServerLog key={logServer.id} server={servers?.find(item=>item.id===logServer.id)??logServer} title={`${logServer.username}@${address(logServer)} · ${runText(servers?.find(item=>item.id===logServer.id)??logServer)}`} onClose={()=>setLogServer(null)} onAuthError={onAuthError}/>}
  </section>
  <AnsibleTemplates onAuthError={onAuthError}/>
  </>;
