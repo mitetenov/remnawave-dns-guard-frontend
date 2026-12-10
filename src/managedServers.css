@@ -16,3 +16,18 @@
 }
 .managed-run-modes{margin-bottom:18px}
 .managed-template-help,.managed-template-empty{margin:0;padding:0 20px 16px;color:var(--muted);font-size:13px}
+.modal.modal-wide{width:min(1100px,100%)}
+.managed-server-entry .managed-server-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.managed-log-body{display:flex;flex-direction:column;min-height:0}
+.managed-log{margin:0;min-height:240px;max-height:min(62dvh,640px);overflow:auto;padding:14px 16px;background:#070d16;border:1px solid #233144;border-radius:8px;color:#b8c7d9;font:11px/1.65 "SFMono-Regular",Consolas,"Liberation Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.managed-log .log-task{color:#83d5c2;font-weight:600}
+.managed-log .log-ok{color:#6edcb7}
+.managed-log .log-changed{color:#dfb37a}
+.managed-log .log-error{color:#ef8588;font-weight:600}
+.managed-log .log-muted{color:#5f7189}
+.managed-log-status{margin-bottom:12px;color:#859db4;font-size:11px}
+.managed-log-failure code{white-space:pre-wrap}
+@media(max-width:520px){
+ .managed-server-entry .managed-server-buttons{width:100%}
+ .managed-server-entry .managed-server-buttons>.button{flex:1}
+}

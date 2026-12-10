@@ -25,6 +25,7 @@ it('adds a server, runs a playbook with a template and offers current Ansible ro
   if(path==='/servers/playbooks')return [{name:'nodes.yml',groups:['nodes']},{name:'ssl_nodes.yml',groups:['nodes','nodes_wl']}] as never;
   if(path==='/ansible/templates')return templates as never;
   if(path==='/servers/added/ansible')return (runs++===0?playbookRun:running) as never;
+  if(path==='/servers/added/log')return {run_status:'complete',log:'TASK [common : Base packages] ***\nok: [dns-guard-server]\n'} as never;
   if(path==='/servers')return (options?.method==='POST'?server:[]) as never;
   throw new Error(`Unexpected request ${path}`);
  });
@@ -87,6 +88,12 @@ it('adds a server, runs a playbook with a template and offers current Ansible ro
   expect(container.textContent).toContain('ssl_nodes.yml → nodes_wl · шаблон «Финляндия» · Выполнена');
   expect(container.textContent).toContain('nginx_node_domain, stack_node_secret_key');
   expect(container.textContent).not.toContain('fi.example.com');
+  expect(container.querySelector('.managed-log')?.textContent).toContain('TASK [common : Base packages]');
+  await click('Закрыть');
+  expect(container.querySelector('.managed-log')).toBeNull();
+  await click('Журнал');
+  expect(container.querySelector('.managed-log')?.textContent).toContain('ok: [dns-guard-server]');
+  await click('Закрыть');
   await click('Запустить Ansible');
   await click('Отдельная роль');
   expect(options('role')).toEqual(['','docker','role_added_to_image']);

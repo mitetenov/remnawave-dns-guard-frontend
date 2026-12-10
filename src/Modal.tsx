@@ -7,9 +7,10 @@ interface ModalProps {
  children:ReactNode;
  onClose:()=>void;
  busy?:boolean;
+ wide?:boolean;
 }
 
-export function Modal({title,subtitle,children,onClose,busy=false}:ModalProps){
+export function Modal({title,subtitle,children,onClose,busy=false,wide=false}:ModalProps){
  const dialog=useRef<HTMLDivElement>(null);
  const stateRef=useRef({busy,onClose});
  stateRef.current={busy,onClose};
@@ -42,7 +43,7 @@ export function Modal({title,subtitle,children,onClose,busy=false}:ModalProps){
  },[]);
 
  return <div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)onClose();}}>
-  <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div ref={dialog} className={wide?'modal modal-wide':'modal'} role="dialog" aria-modal="true" aria-labelledby="modal-title">
    <header className="modal-header">
     <div><h2 id="modal-title">{title}</h2>{subtitle&&<p>{subtitle}</p>}</div>
     <button type="button" className="icon-button" aria-label="Закрыть" title="Закрыть" onClick={onClose} disabled={busy}><X size={20}/></button>
