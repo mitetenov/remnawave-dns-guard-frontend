@@ -2,7 +2,7 @@ import {useEffect,useState,type FormEvent} from 'react';
 import {KeyRound,LoaderCircle,TriangleAlert} from 'lucide-react';
 import {api,json} from './api';
 import {Modal} from './Modal';
-import {sshKeyComment,type AnsibleReadiness,type ExtraSSHPublicKey} from './AnsibleSettings';
+import type {SSHPublicKey} from './SSHKeys';
 
 export interface ManagedServer {
  id:string;
@@ -38,17 +38,26 @@ export function ManagedServerForm({onAdded,onClose,onAuthError}:ManagedServerFor
  const [hostKey,setHostKey]=useState<HostKey|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
- const [extraKey,setExtraKey]=useState<ExtraSSHPublicKey|null>(null);
- const [installExtraKey,setInstallExtraKey]=useState(true);
+ const [sshKeys,setSSHKeys]=useState<SSHPublicKey[]>([]);
+ // Saved keys are selected by default; the user clears the ones not wanted on this server.
+ const [skippedKeys,setSkippedKeys]=useState<ReadonlySet<string>>(new Set());
+ const selectedKeys=sshKeys.filter(item=>!skippedKeys.has(item.id));
 
  useEffect(()=>{
   const request=new AbortController();
-  // Without the settings the form still adds servers with the DNS Guard key only.
-  api<AnsibleReadiness>('/settings/ansible',{signal:request.signal}).then(value=>{
-   if(!request.signal.aborted)setExtraKey(value.extra_ssh_public_key??null);
+  // Without the list the form still adds servers with the DNS Guard key only.
+  api<SSHPublicKey[]>('/settings/ssh-keys',{signal:request.signal}).then(value=>{
+   if(!request.signal.aborted)setSSHKeys(value);
   }).catch(()=>{});
   return()=>request.abort();
  },[]);
+ function toggleKey(id:string,checked:boolean){
+  setSkippedKeys(old=>{
+   const next=new Set(old);
+   if(checked)next.delete(id);else next.add(id);
+   return next;
+  });
+ }
 
  async function submit(event:FormEvent){
   event.preventDefault();
@@ -62,7 +71,7 @@ export function ManagedServerForm({onAdded,onClose,onAuthError}:ManagedServerFor
    }
    const server=await api<ManagedServer>('/servers',json('POST',{
     address:address.trim(),username:username.trim(),password,host_key:hostKey.key,
-    install_extra_key:extraKey&&installExtraKey?true:undefined,
+    ssh_key_ids:selectedKeys.length?selectedKeys.map(item=>item.id):undefined,
    }));
    setPassword('');
    onAdded(server);
@@ -77,12 +86,15 @@ export function ManagedServerForm({onAdded,onClose,onAuthError}:ManagedServerFor
     {hostKey?<>
      <p className="field-help">Сверьте отпечаток SSH-ключа с отпечатком в консоли сервера {address.trim()}.</p>
      <p className="managed-server-fingerprint"><KeyRound size={17}/><code>{hostKey.fingerprint}</code></p>
-     {extraKey&&<label className="checkbox-field"><input type="checkbox" name="install_extra_key" checked={installExtraKey} disabled={busy} onChange={event=>setInstallExtraKey(event.currentTarget.checked)}/>
-      <span>Добавить также мой SSH-ключ<small className="field-help">{sshKeyComment(extraKey.key)||extraKey.fingerprint} · из настроек Ansible</small></span></label>}
+     {selectedKeys.length>0&&<p className="field-help">Вместе с ключом DNS Guard будут добавлены SSH-ключи: {selectedKeys.map(item=>item.name).join(', ')}.</p>}
     </>:<>
      <label className="field"><span>Адрес</span><input name="address" required autoComplete="off" spellCheck={false} placeholder="server.example.com:22" maxLength={260} value={address} disabled={busy} onChange={event=>setAddress(event.currentTarget.value)}/></label>
      <label className="field"><span>Логин</span><input name="username" required autoComplete="off" spellCheck={false} maxLength={64} value={username} disabled={busy} onChange={event=>setUsername(event.currentTarget.value)}/></label>
      <label className="field"><span>Пароль</span><input name="password" type="password" required autoComplete="new-password" maxLength={1000} value={password} disabled={busy} onChange={event=>setPassword(event.currentTarget.value)}/><small>Пароль нужен только для установки SSH-ключа.</small></label>
+     {sshKeys.length>0&&<fieldset className="ssh-key-choices" disabled={busy}>
+      <legend>Добавить SSH-ключи</legend>
+      {sshKeys.map(item=><label key={item.id} className="checkbox-field"><input type="checkbox" name="ssh_key_ids" value={item.id} checked={!skippedKeys.has(item.id)} onChange={event=>toggleKey(item.id,event.currentTarget.checked)}/><span>{item.name}</span></label>)}
+     </fieldset>}
     </>}
    </div>
    <div className="modal-footer">
