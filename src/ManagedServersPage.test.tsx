@@ -17,10 +17,12 @@ it('adds a server, runs a playbook with a template and offers current Ansible ro
  const running={...server,role:'role_added_to_image',run_status:'running'};
  const playbookRun={...server,role:null,playbook:'ssl_nodes.yml',inventory_group:'nodes_wl',template_name:'Финляндия',run_status:'complete'};
  const templates=[{id:'fi',name:'Финляндия',variables:'nginx_node_domain: fi.example.com\nstack_node_secret_key: secret\n',created_at:'',updated_at:''}];
- let runs=0;
+ const reinstalledKey={key:'ssh-ed25519 reinstalled-key',fingerprint:'SHA256:reinstalled-fingerprint'};
+ let runs=0,scans=0;
  const formatError=(error:unknown)=>String(error);
  vi.mocked(api).mockImplementation(async(path,options)=>{
-  if(path==='/servers/host-key')return knownKey as never;
+  if(path==='/servers/host-key')return (scans++===0?knownKey:reinstalledKey) as never;
+  if(path==='/servers/added/host-key')return server as never;
   if(path==='/servers/roles')return ['docker','role_added_to_image'] as never;
   if(path==='/servers/playbooks')return [{name:'nodes.yml',groups:['nodes']},{name:'ssl_nodes.yml',groups:['nodes','nodes_wl']}] as never;
   if(path==='/ansible/templates')return templates as never;
@@ -59,6 +61,15 @@ it('adds a server, runs a playbook with a template and offers current Ansible ro
   await click('Подтвердить и добавить');
   expect(api).toHaveBeenCalledWith('/servers',json('POST',{address:'host.example:2222',username:'deploy',password:'temporary password',host_key:knownKey.key}));
   expect(container.textContent).toContain('deploy · SSH по ключу');
+  await click('Сбросить ключ хоста');
+  expect(vi.mocked(api).mock.calls.filter(([path])=>path==='/servers/host-key')).toHaveLength(1);
+  await click('Получить новый отпечаток');
+  expect(container.textContent).toContain(reinstalledKey.fingerprint);
+  expect(vi.mocked(api).mock.calls.filter(([path])=>path==='/servers/host-key').at(-1)).toEqual(['/servers/host-key',json('POST',{address:'host.example:2222'})]);
+  expect(vi.mocked(api).mock.calls.some(([path])=>path==='/servers/added/host-key')).toBe(false);
+  await click('Подтвердить и сохранить');
+  expect(api).toHaveBeenCalledWith('/servers/added/host-key',json('PUT',{host_key:reinstalledKey.key}));
+  expect(container.textContent).not.toContain(reinstalledKey.fingerprint);
   const choose=async(name:string,value:string)=>{
    const select=container.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
    await act(async()=>{select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));});
@@ -103,6 +114,7 @@ it('adds a server, runs a playbook with a template and offers current Ansible ro
   expect(api).toHaveBeenCalledWith('/servers/added/ansible',json('POST',{role:'role_added_to_image',variables:'setup_enabled: true'}));
   expect(container.textContent).toContain('role_added_to_image · Выполняется');
   expect(button('Запустить Ansible')?.disabled).toBe(true);
+  expect(button('Сбросить ключ хоста')?.disabled).toBe(true);
  }finally{
   await act(async()=>root.unmount());
   container.remove();

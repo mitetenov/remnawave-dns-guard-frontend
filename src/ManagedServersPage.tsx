@@ -1,7 +1,7 @@
 import {useEffect,useState,type FormEvent} from 'react';
-import {CheckCircle2,LoaderCircle,Play,Plus,ScrollText,Server,TriangleAlert} from 'lucide-react';
+import {CheckCircle2,KeyRound,LoaderCircle,Play,Plus,ScrollText,Server,TriangleAlert} from 'lucide-react';
 import {api,json} from './api';
-import {ManagedServerForm,type ManagedServer} from './ManagedServerForm';
+import {HostKeyResetDialog,ManagedServerForm,type ManagedServer} from './ManagedServerForm';
 import {Modal} from './Modal';
 import {ManagedServerLog} from './ManagedServerLog';
 import {ansibleSettingsHash} from './AnsibleSettings';
@@ -136,6 +136,7 @@ export function ManagedServersPage({servers,loading,error,save,onAuthError}:Retu
  const [adding,setAdding]=useState(false);
  const [target,setTarget]=useState<ManagedServer|null>(null);
  const [logServer,setLogServer]=useState<ManagedServer|null>(null);
+ const [keyServer,setKeyServer]=useState<ManagedServer|null>(null);
  return <><section className="panel" aria-labelledby="managed-servers-title" aria-busy={loading}>
   <div className="panel-heading">
    <h2 id="managed-servers-title">Подключённые серверы</h2>
@@ -154,6 +155,7 @@ export function ManagedServersPage({servers,loading,error,save,onAuthError}:Retu
      <div className="managed-server-address"><strong>{address(server)}</strong><small>{server.username} · SSH по ключу</small></div>
      <div className="managed-server-buttons">
       {server.run_status&&<button className="button secondary" onClick={()=>setLogServer(server)}><ScrollText size={16}/>Журнал</button>}
+      <button className="button secondary" disabled={server.run_status==='running'} onClick={()=>setKeyServer(server)}><KeyRound size={16}/>Сбросить ключ хоста</button>
       <button className="button secondary" disabled={server.run_status==='running'} onClick={()=>setTarget(server)}><Play size={16}/>Запустить Ansible</button>
      </div>
     </div>
@@ -164,6 +166,7 @@ export function ManagedServersPage({servers,loading,error,save,onAuthError}:Retu
    </li>)}
   </ul>}
   {adding&&<ManagedServerForm onClose={()=>setAdding(false)} onAdded={server=>{save(server);setAdding(false);}} onAuthError={onAuthError}/>}
+  {keyServer&&<HostKeyResetDialog key={keyServer.id} server={keyServer} address={address(keyServer)} onClose={()=>setKeyServer(null)} onSaved={server=>{save(server);setKeyServer(null);}} onAuthError={onAuthError}/>}
   {target&&<RunDialog key={target.id} server={target} onClose={()=>setTarget(null)} onStarted={server=>{save(server);setTarget(null);setLogServer(server);}} onAuthError={onAuthError}/>}
   {logServer&&<ManagedServerLog key={logServer.id} server={servers?.find(item=>item.id===logServer.id)??logServer} title={`${logServer.username}@${address(logServer)} · ${runText(servers?.find(item=>item.id===logServer.id)??logServer)}`} onClose={()=>setLogServer(null)} onAuthError={onAuthError}/>}
  </section>
