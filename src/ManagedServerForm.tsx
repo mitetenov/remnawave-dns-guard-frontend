@@ -1,7 +1,8 @@
-import {useState,type FormEvent} from 'react';
+import {useEffect,useState,type FormEvent} from 'react';
 import {KeyRound,LoaderCircle,TriangleAlert} from 'lucide-react';
 import {api,json} from './api';
 import {Modal} from './Modal';
+import {sshKeyComment,type AnsibleReadiness,type ExtraSSHPublicKey} from './AnsibleSettings';
 
 export interface ManagedServer {
  id:string;
@@ -37,6 +38,17 @@ export function ManagedServerForm({onAdded,onClose,onAuthError}:ManagedServerFor
  const [hostKey,setHostKey]=useState<HostKey|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
+ const [extraKey,setExtraKey]=useState<ExtraSSHPublicKey|null>(null);
+ const [installExtraKey,setInstallExtraKey]=useState(true);
+
+ useEffect(()=>{
+  const request=new AbortController();
+  // Without the settings the form still adds servers with the DNS Guard key only.
+  api<AnsibleReadiness>('/settings/ansible',{signal:request.signal}).then(value=>{
+   if(!request.signal.aborted)setExtraKey(value.extra_ssh_public_key??null);
+  }).catch(()=>{});
+  return()=>request.abort();
+ },[]);
 
  async function submit(event:FormEvent){
   event.preventDefault();
@@ -50,6 +62,7 @@ export function ManagedServerForm({onAdded,onClose,onAuthError}:ManagedServerFor
    }
    const server=await api<ManagedServer>('/servers',json('POST',{
     address:address.trim(),username:username.trim(),password,host_key:hostKey.key,
+    install_extra_key:extraKey&&installExtraKey?true:undefined,
    }));
    setPassword('');
    onAdded(server);
@@ -64,6 +77,8 @@ export function ManagedServerForm({onAdded,onClose,onAuthError}:ManagedServerFor
     {hostKey?<>
      <p className="field-help">Сверьте отпечаток SSH-ключа с отпечатком в консоли сервера {address.trim()}.</p>
      <p className="managed-server-fingerprint"><KeyRound size={17}/><code>{hostKey.fingerprint}</code></p>
+     {extraKey&&<label className="checkbox-field"><input type="checkbox" name="install_extra_key" checked={installExtraKey} disabled={busy} onChange={event=>setInstallExtraKey(event.currentTarget.checked)}/>
+      <span>Добавить также мой SSH-ключ<small className="field-help">{sshKeyComment(extraKey.key)||extraKey.fingerprint} · из настроек Ansible</small></span></label>}
     </>:<>
      <label className="field"><span>Адрес</span><input name="address" required autoComplete="off" spellCheck={false} placeholder="server.example.com:22" maxLength={260} value={address} disabled={busy} onChange={event=>setAddress(event.currentTarget.value)}/></label>
      <label className="field"><span>Логин</span><input name="username" required autoComplete="off" spellCheck={false} maxLength={64} value={username} disabled={busy} onChange={event=>setUsername(event.currentTarget.value)}/></label>
