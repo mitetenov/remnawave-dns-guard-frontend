@@ -7,7 +7,6 @@ export const ansibleSettingsHash='#settings/ansible';
 type ReportError=(error:unknown)=>string;
 interface AnsibleReadiness {
  ansible_vault_password_configured?:boolean;
- ansible_vault_file_configured?:boolean;
  ansible_ssh_key_configured?:boolean;
 }
 
@@ -16,26 +15,23 @@ function SettingsError({message}:{message:string}){
 }
 
 export function AnsibleSettingsForm({readiness,onSaved,onAuthError}:{readiness:AnsibleReadiness;onSaved:()=>void;onAuthError:ReportError}){
- const [password,setPassword]=useState(''),[file,setFile]=useState(''),[sshKey,setSSHKey]=useState('');
+ const [password,setPassword]=useState(''),[sshKey,setSSHKey]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(false);
- const canSave=!!(password.trim()||file.trim()||sshKey.trim());
+ const canSave=!!(password.trim()||sshKey.trim());
 
  async function submit(event:FormEvent){
   event.preventDefault();
-  const vaultFile=file.trim();
   if(busy||!canSave)return;
   setBusy(true);setError('');setSaved(false);
   try{
    await api('/settings/ansible',json('PUT',{
     vault_password:password.trim()?password:undefined,
-    vault_file:vaultFile||undefined,
     ssh_private_key:sshKey.trim()||undefined,
    }));
-   setPassword('');setFile('');setSSHKey('');setSaved(true);onSaved();
+   setPassword('');setSSHKey('');setSaved(true);onSaved();
   }catch(error){
    let message=onAuthError(error);
    if(password)message=message.replaceAll(password,'•••');
-   if(vaultFile)message=message.replaceAll(vaultFile,'•••');
    if(sshKey.trim())message=message.replaceAll(sshKey.trim(),'•••');
    setError(message);
   }finally{
@@ -49,13 +45,7 @@ export function AnsibleSettingsForm({readiness,onSaved,onAuthError}:{readiness:A
    <input type="password" autoComplete="new-password" value={password} maxLength={4096} disabled={busy}
     onChange={event=>{setPassword(event.target.value);setSaved(false);setError('');}}
     placeholder={readiness.ansible_vault_password_configured?'Пароль сохранён':undefined}/>
-  </label>
-  <label className="field">
-   <span>Vault-файл с токенами Grafana</span>
-   <textarea value={file} rows={3} maxLength={65536} spellCheck={false} disabled={busy}
-    onChange={event=>{setFile(event.target.value);setSaved(false);setError('');}}
-    placeholder={readiness.ansible_vault_file_configured?'Vault-файл сохранён':'Вставьте содержимое файла, начиная с $ANSIBLE_VAULT'}/>
-   <small>Подойдёт файл secrets/grafana.yml с общим токеном common_alloy_grafana_token или файл с отдельными токенами grafana_cloud_prometheus_token и grafana_cloud_loki_token. Вставьте зашифрованное содержимое целиком. Пустые поля сохраняют текущие значения.</small>
+   <small>Пароль Vault репозитория Ansible. Им роли расшифровывают токены Grafana и Cloudflare из secrets/. Пустое поле сохраняет текущее значение.</small>
   </label>
   {readiness.ansible_ssh_key_configured===false&&<details>
    <summary>Перенести действующий SSH-ключ</summary>
