@@ -1,5 +1,5 @@
 import {useEffect,useState,type FormEvent} from 'react';
-import {CheckCircle2,KeyRound,LoaderCircle,Play,Plus,ScrollText,Server,TriangleAlert} from 'lucide-react';
+import {CheckCircle2,KeyRound,LoaderCircle,Play,Plus,ScrollText,Server,Trash2,TriangleAlert} from 'lucide-react';
 import {api,json} from './api';
 import {HostKeyResetDialog,ManagedServerForm,type ManagedServer} from './ManagedServerForm';
 import {Modal} from './Modal';
@@ -122,6 +122,27 @@ function RunDialog({server,onClose,onStarted,onAuthError}:{server:ManagedServer;
  </Modal>;
 }
 
+function DeleteServerDialog({server,onClose,onDeleted,onAuthError}:{server:ManagedServer;onClose:()=>void;onDeleted:()=>void;onAuthError:ReportError}){
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState('');
+ async function execute(){
+  setBusy(true);setError('');
+  try{await api(`/servers/${encodeURIComponent(server.id)}`,json('DELETE'));onDeleted();}
+  catch(error){setError(onAuthError(error));setBusy(false);}
+ }
+ return <Modal title="Удалить сервер?" subtitle={`${server.username}@${address(server)}`} onClose={onClose} busy={busy}>
+  <div className="modal-body">
+   {error&&<ServerError message={error}/>}
+   <div className="confirm-icon danger"><TriangleAlert size={28}/></div>
+   <p className="confirm-description">Сервер, закреплённый ключ SSH-хоста (known_hosts) и журнал запусков будут удалены из DNS Guard. Ключи в <code>authorized_keys</code> на самом сервере останутся.</p>
+  </div>
+  <div className="modal-footer">
+   <button type="button" className="button secondary" onClick={onClose} disabled={busy}>{error?'Закрыть':'Отмена'}</button>
+   <button type="button" className="button danger" onClick={()=>void execute()} disabled={busy}>{busy?<LoaderCircle className="spin" size={16}/>:<Trash2 size={16}/>}Удалить сервер</button>
+  </div>
+ </Modal>;
+}
+
 function runText(server:ManagedServer){
  const target=server.playbook?server.playbook+(server.inventory_group?` → ${server.inventory_group}`:''):server.role??'';
  return server.template_name?`${target} · шаблон «${server.template_name}»`:target;
@@ -132,11 +153,12 @@ function runLabel(server:ManagedServer){
  return <><code>{target}</code>{server.template_name&&<> · шаблон «{server.template_name}»</>}</>;
 }
 
-export function ManagedServersPage({servers,loading,error,save,onAuthError}:ReturnType<typeof import('./managedServersData').useManagedServers>&{onAuthError:ReportError}){
+export function ManagedServersPage({servers,loading,error,save,remove,onAuthError}:ReturnType<typeof import('./managedServersData').useManagedServers>&{onAuthError:ReportError}){
  const [adding,setAdding]=useState(false);
  const [target,setTarget]=useState<ManagedServer|null>(null);
  const [logServer,setLogServer]=useState<ManagedServer|null>(null);
  const [keyServer,setKeyServer]=useState<ManagedServer|null>(null);
+ const [deleteServer,setDeleteServer]=useState<ManagedServer|null>(null);
  return <><section className="panel" aria-labelledby="managed-servers-title" aria-busy={loading}>
   <div className="panel-heading">
    <h2 id="managed-servers-title">Подключённые серверы</h2>
@@ -157,6 +179,7 @@ export function ManagedServersPage({servers,loading,error,save,onAuthError}:Retu
       {server.run_status&&<button className="button secondary" onClick={()=>setLogServer(server)}><ScrollText size={16}/>Журнал</button>}
       <button className="button secondary" disabled={server.run_status==='running'} onClick={()=>setKeyServer(server)}><KeyRound size={16}/>Сбросить ключ хоста</button>
       <button className="button secondary" disabled={server.run_status==='running'} onClick={()=>setTarget(server)}><Play size={16}/>Запустить Ansible</button>
+      <button className="button secondary danger-hover" disabled={server.run_status==='running'} onClick={()=>setDeleteServer(server)}><Trash2 size={16}/>Удалить</button>
      </div>
     </div>
     {server.run_status&&<div className="managed-server-run" role="status">
@@ -167,6 +190,7 @@ export function ManagedServersPage({servers,loading,error,save,onAuthError}:Retu
   </ul>}
   {adding&&<ManagedServerForm onClose={()=>setAdding(false)} onAdded={server=>{save(server);setAdding(false);}} onAuthError={onAuthError}/>}
   {keyServer&&<HostKeyResetDialog key={keyServer.id} server={keyServer} address={address(keyServer)} onClose={()=>setKeyServer(null)} onSaved={server=>{save(server);setKeyServer(null);}} onAuthError={onAuthError}/>}
+  {deleteServer&&<DeleteServerDialog key={deleteServer.id} server={deleteServer} onClose={()=>setDeleteServer(null)} onDeleted={()=>{remove(deleteServer.id);if(logServer?.id===deleteServer.id)setLogServer(null);setDeleteServer(null);}} onAuthError={onAuthError}/>}
   {target&&<RunDialog key={target.id} server={target} onClose={()=>setTarget(null)} onStarted={server=>{save(server);setTarget(null);setLogServer(server);}} onAuthError={onAuthError}/>}
   {logServer&&<ManagedServerLog key={logServer.id} server={servers?.find(item=>item.id===logServer.id)??logServer} title={`${logServer.username}@${address(logServer)} · ${runText(servers?.find(item=>item.id===logServer.id)??logServer)}`} onClose={()=>setLogServer(null)} onAuthError={onAuthError}/>}
  </section>
