@@ -41,5 +41,11 @@ export function useManagedServers(active:boolean,onAuthError:ReportError){
   setServers(previous=>[server,...(previous??[]).filter(item=>item.id!==server.id)]);
   setLoading(false);
  }
- return {servers,loading,error,reload,save};
+ function remove(id:string){
+  pending.current?.abort();
+  pending.current=null;
+  setServers(previous=>(previous??[]).filter(item=>item.id!==id));
+  setLoading(false);
+ }
+ return {servers,loading,error,reload,save,remove};
 }

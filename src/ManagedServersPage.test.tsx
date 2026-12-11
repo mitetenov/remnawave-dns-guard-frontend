@@ -115,6 +115,53 @@ it('adds a server, runs a playbook with a template and offers current Ansible ro
   expect(container.textContent).toContain('role_added_to_image · Выполняется');
   expect(button('Запустить Ansible')?.disabled).toBe(true);
   expect(button('Сбросить ключ хоста')?.disabled).toBe(true);
+  expect(button('Удалить')?.disabled).toBe(true);
+ }finally{
+  await act(async()=>root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+ }
+});
+
+it('deletes a server after confirmation and keeps it when the backend refuses',async()=>{
+ const container=document.createElement('div');
+ document.body.append(container);
+ const root=createRoot(container);
+ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ const servers=[{id:'first',host:'first.example',port:22,username:'root',role:null,run_status:'complete',playbook:'nodes.yml'},{id:'second',host:'2001:db8::1',port:2222,username:'deploy',role:null,run_status:null}];
+ let refuse=true;
+ const formatError=(error:unknown)=>error instanceof Error?error.message:String(error);
+ vi.mocked(api).mockReset();
+ vi.mocked(api).mockImplementation(async(path,options)=>{
+  if(path==='/servers')return servers as never;
+  if(path==='/servers/first'&&options?.method==='DELETE'){
+   if(refuse){refuse=false;throw new Error('на этом сервере выполняется Ansible');}
+   return {ok:true} as never;
+  }
+  throw new Error(`Unexpected request ${path}`);
+ });
+ const TestPage=()=> <ManagedServersPage {...useManagedServers(true,formatError)} onAuthError={formatError}/>;
+ const buttons=(text:string)=>[...container.querySelectorAll('button')].filter(button=>button.textContent?.trim()===text);
+ const click=async(control:HTMLButtonElement|undefined)=>{
+  expect(control).toBeDefined();
+  await act(async()=>control!.click());
+ };
+ try{
+  await act(async()=>root.render(<TestPage/>));
+  expect(buttons('Удалить')).toHaveLength(2);
+  await click(buttons('Удалить')[0]);
+  expect(container.textContent).toContain('Удалить сервер?');
+  expect(container.textContent).toContain('root@first.example');
+  expect(container.textContent).toContain('known_hosts');
+  expect(vi.mocked(api).mock.calls.some(([,options])=>options?.method==='DELETE')).toBe(false);
+  await click(buttons('Удалить сервер')[0]);
+  expect(api).toHaveBeenCalledWith('/servers/first',json('DELETE'));
+  expect(container.textContent).toContain('на этом сервере выполняется Ansible');
+  expect(container.textContent).toContain('first.example');
+  await click(buttons('Удалить сервер')[0]);
+  expect(container.textContent).not.toContain('Удалить сервер?');
+  expect(container.textContent).not.toContain('first.example');
+  expect(container.textContent).toContain('[2001:db8::1]:2222');
  }finally{
   await act(async()=>root.unmount());
   container.remove();
