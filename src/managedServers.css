@@ -31,3 +31,6 @@
  .managed-server-entry .managed-server-buttons{width:100%}
  .managed-server-entry .managed-server-buttons>.button{flex:1}
 }
+.extra-ssh-key{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.extra-ssh-key .managed-server-fingerprint{margin:0;min-width:0}
+.checkbox-field small.field-help{display:block;margin:0}

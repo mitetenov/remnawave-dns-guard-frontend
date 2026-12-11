@@ -1,13 +1,24 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {Check,CheckCircle2,LoaderCircle,TriangleAlert} from 'lucide-react';
+import {Check,CheckCircle2,KeyRound,LoaderCircle,Trash2,TriangleAlert} from 'lucide-react';
 import {api,json} from './api';
+import './managedServers.css';
 
 export const ansibleSettingsHash='#settings/ansible';
 
 type ReportError=(error:unknown)=>string;
-interface AnsibleReadiness {
+export interface ExtraSSHPublicKey {
+ key:string;
+ fingerprint:string;
+}
+export interface AnsibleReadiness {
  ansible_vault_password_configured?:boolean;
  ansible_ssh_key_configured?:boolean;
+ extra_ssh_public_key?:ExtraSSHPublicKey|null;
+}
+
+// sshKeyComment returns the comment of an OpenSSH public key, such as user@laptop.
+export function sshKeyComment(key:string){
+ return key.trim().split(/\s+/).slice(2).join(' ');
 }
 
 function SettingsError({message}:{message:string}){
@@ -62,6 +73,42 @@ export function AnsibleSettingsForm({readiness,onSaved,onAuthError}:{readiness:A
  </form>;
 }
 
+// ExtraSSHKeyForm saves the user's own public key that can be installed on new servers.
+export function ExtraSSHKeyForm({current,onSaved,onAuthError}:{current:ExtraSSHPublicKey|null;onSaved:()=>void;onAuthError:ReportError}){
+ const [key,setKey]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState('');
+
+ async function save(value:string,message:string){
+  setBusy(true);setError('');setSaved('');
+  try{
+   await api('/settings/ansible',json('PUT',{extra_ssh_public_key:value}));
+   setKey('');setSaved(message);onSaved();
+  }catch(error){setError(onAuthError(error));}
+  finally{setBusy(false);}
+ }
+ function submit(event:FormEvent){
+  event.preventDefault();
+  if(!busy&&key.trim())void save(key.trim(),'Ключ сохранён.');
+ }
+
+ return <form onSubmit={submit}>
+  {current&&<div className="extra-ssh-key">
+   <p className="managed-server-fingerprint"><KeyRound size={17}/><span><code>{current.fingerprint}</code>{sshKeyComment(current.key)&&<> · {sshKeyComment(current.key)}</>}</span></p>
+   <button type="button" className="button secondary" disabled={busy} onClick={()=>void save('','Ключ удалён.')}><Trash2 size={16}/>Удалить</button>
+  </div>}
+  <label className="field">
+   <span>{current?'Заменить мой публичный SSH-ключ':'Мой публичный SSH-ключ'}</span>
+   <textarea name="extra_ssh_public_key" value={key} rows={2} maxLength={8192} spellCheck={false} disabled={busy}
+    placeholder="ssh-ed25519 AAAA… user@laptop"
+    onChange={event=>{setKey(event.target.value);setSaved('');setError('');}}/>
+   <small>Например, содержимое ~/.ssh/id_ed25519.pub с вашего ноутбука. При добавлении сервера его можно установить вместе с ключом DNS Guard.</small>
+  </label>
+  <button className="button secondary" disabled={busy||!key.trim()}>{busy?<LoaderCircle className="spin" size={16}/>:<Check size={16}/>}Сохранить ключ</button>
+  {error&&<SettingsError message={error}/>}
+  {saved&&<p className="inline-success" role="status"><CheckCircle2 size={16}/>{saved}</p>}
+ </form>;
+}
+
 export function AnsibleSettings({revision,focused,onAuthError}:{revision:number;focused:boolean;onAuthError:ReportError}){
  const [readiness,setReadiness]=useState<AnsibleReadiness|null>(null);
  const [updates,setUpdates]=useState(0);
@@ -82,5 +129,6 @@ export function AnsibleSettings({revision,focused,onAuthError}:{revision:number;
   {error&&<SettingsError message={error}/>}
   {!readiness&&!error&&<div className="panel-loading" role="status">Загрузка настроек Ansible…</div>}
   {readiness&&<div className="settings-section"><AnsibleSettingsForm readiness={readiness} onSaved={()=>setUpdates(value=>value+1)} onAuthError={onAuthError}/></div>}
+  {readiness&&<div className="settings-section"><ExtraSSHKeyForm current={readiness.extra_ssh_public_key??null} onSaved={()=>setUpdates(value=>value+1)} onAuthError={onAuthError}/></div>}
  </section>;
 }
