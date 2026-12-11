@@ -30,7 +30,6 @@ const fieldLabels:Readonly<Record<string,string>>={
  remnawave_url:'URL панели Remnawave',
  remnawave_api_token:'API Token (Remnawave)',
  vault_password:'Пароль Ansible Vault',
- vault_file:'Vault-файл с токенами Grafana',
  ssh_private_key:'Приватный SSH-ключ Ansible',
  remnawave_uuid:'UUID узла Remnawave',
  bot_token:'Токен бота',
