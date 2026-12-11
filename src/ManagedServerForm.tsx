@@ -79,3 +79,52 @@ export function ManagedServerForm({onAdded,onClose,onAuthError}:ManagedServerFor
   </form>
  </Modal>;
 }
+
+interface HostKeyResetProps {
+ server:ManagedServer;
+ address:string;
+ onSaved:(server:ManagedServer)=>void;
+ onClose:()=>void;
+ onAuthError:(error:unknown)=>string;
+}
+
+// Replaces the pinned SSH host key, for example after the server was reinstalled.
+export function HostKeyResetDialog({server,address,onSaved,onClose,onAuthError}:HostKeyResetProps){
+ const [hostKey,setHostKey]=useState<HostKey|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState('');
+
+ async function scan(){
+  setBusy(true);setError('');
+  try{setHostKey(await api<HostKey>('/servers/host-key',json('POST',{address})));}
+  catch(error){setError(onAuthError(error));}
+  finally{setBusy(false);}
+ }
+ async function submit(event:FormEvent){
+  event.preventDefault();
+  if(busy)return;
+  if(!hostKey){await scan();return;}
+  setBusy(true);setError('');
+  try{onSaved(await api<ManagedServer>(`/servers/${encodeURIComponent(server.id)}/host-key`,json('PUT',{host_key:hostKey.key})));}
+  catch(error){setError(onAuthError(error));}
+  finally{setBusy(false);}
+ }
+
+ return <Modal title="Сбросить ключ хоста" subtitle={`${server.username}@${address}`} onClose={onClose} busy={busy}>
+  <form onSubmit={submit}>
+   <div className="modal-body">
+    {error&&<div className="error-box" role="alert"><TriangleAlert size={17}/>{error}</div>}
+    {hostKey?<>
+     <p className="field-help">Сверьте новый отпечаток SSH-ключа с отпечатком в консоли сервера {address}.</p>
+     <p className="managed-server-fingerprint"><KeyRound size={17}/><code>{hostKey.fingerprint}</code></p>
+    </>:<p className="field-help">DNS Guard доверяет только ключу хоста, сохранённому при добавлении сервера. Сбросьте его, если сервер переустановлен или его ключи SSH заменены. Новый ключ сохранится только после успешного входа по SSH-ключу Ansible.</p>}
+   </div>
+   <div className="modal-footer">
+    <button type="button" className="button secondary" disabled={busy} onClick={onClose}>Отмена</button>
+    <button className="button primary" disabled={busy}>
+     {busy&&<LoaderCircle className="spin" size={16}/>} {hostKey?(busy?'Проверка входа…':'Подтвердить и сохранить'):(busy?'Получение отпечатка…':'Получить новый отпечаток')}
+    </button>
+   </div>
+  </form>
+ </Modal>;
+}
