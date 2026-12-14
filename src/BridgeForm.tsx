@@ -12,7 +12,7 @@ export function bridgeAgentLabel(agent:BridgeAgent){return `${agent.id} · ${age
 
 export function BridgeForm({target,onClose,onSaved}:{target:Target;onClose:()=>void;onSaved:()=>Promise<void>}){
  const [enabled,setEnabled]=useState(true);
- const [cfg,setCfg]=useState<BridgeConfig>(target.bridge||{agent_id:'',server_ip:'',server_port:target.bridge_defaults?.port||443,ingress_port:target.bridge_defaults?.port||443,transport:target.bridge_defaults?.transport||'tcp'});
+ const [cfg,setCfg]=useState<BridgeConfig>(target.bridge?{...target.bridge,bridge_ip:target.bridge.bridge_ip??target.ip}:{agent_id:'',bridge_ip:'',server_ip:'',server_port:target.bridge_defaults?.port||443,ingress_port:target.bridge_defaults?.port||443,transport:target.bridge_defaults?.transport||'tcp'});
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const [loading,setLoading]=useState(true);
  const [agents,setAgents]=useState<BridgeAgent[]>([]),[agentsError,setAgentsError]=useState('');
@@ -37,6 +37,8 @@ export function BridgeForm({target,onClose,onSaved}:{target:Target;onClose:()=>v
    setAgentManual(!loadedAgents.length||!!agentID&&!loadedAgents.some(agent=>agent.id===agentID));
    setServerManual(!loadedServers.length||!!initial.server_ip&&!loadedServers.some(node=>node.address===initial.server_ip));
    if(agentID!==initial.agent_id)change('agent_id',agentID);
+   const address=loadedAgents.find(agent=>agent.id===agentID)?.address;
+   if(!initial.bridge_ip&&address&&isPublicIPv4(address))change('bridge_ip',address);
    setLoading(false);
   });
   return()=>{active=false;};
@@ -46,12 +48,13 @@ export function BridgeForm({target,onClose,onSaved}:{target:Target;onClose:()=>v
  const selectedNode=servers.find(node=>node.address===cfg.server_ip);
  async function save(event:FormEvent){
   event.preventDefault();
-  const {agent_id,server_ip,server_port,ingress_port,transport}=cfg;
+  const {agent_id,server_ip,server_port,ingress_port,transport}=cfg,bridge_ip=(cfg.bridge_ip||'').trim();
   if(enabled&&!agent_id.trim()){setError('Выберите агент моста.');return;}
+  if(enabled&&!isPublicIPv4(bridge_ip)){setError('Укажите публичный IPv4 моста.');return;}
   if(enabled&&!isPublicIPv4(server_ip.trim())){setError('Укажите публичный IPv4 конечного сервера.');return;}
   setBusy(true);setError('');
   try{
-   await api(`/targets/${encodeURIComponent(target.id)}/bridge`,enabled?json('PUT',{agent_id:agent_id.trim(),server_ip:server_ip.trim(),server_port,ingress_port,transport}):json('DELETE'));
+   await api(`/targets/${encodeURIComponent(target.id)}/bridge`,enabled?json('PUT',{agent_id:agent_id.trim(),bridge_ip,server_ip:server_ip.trim(),server_port,ingress_port,transport}):json('DELETE'));
    await onSaved();
   }catch(cause){setError(cause instanceof Error?cause.message:'Не удалось сохранить диагностику.');}
   finally{setBusy(false);}
@@ -62,18 +65,19 @@ export function BridgeForm({target,onClose,onSaved}:{target:Target;onClose:()=>v
    {target.bridge&&<label className="checkbox-field"><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}/>Проверять участки маршрута</label>}
    {enabled&&<>
     <label className="field"><span>Транспорт</span><select value={cfg.transport} disabled={busy} onChange={e=>change('transport',e.target.value as BridgeConfig['transport'])}><option value="tcp">TCP · VLESS / XHTTP</option><option value="udp">UDP · Hysteria2</option></select></label>
-    <label className="field"><span>Порт входа NGINX на {target.ip}</span><input type="number" min="1" max="65535" required disabled={busy} value={cfg.ingress_port||''} onChange={e=>change('ingress_port',Number(e.target.value))}/>{cfg.transport==='udp'&&<small>Настройте локальный ответ NGINX на UDP-пробу. <a href="https://github.com/mitetenov/remnawave-dns-guard-agent#nginx-bridge" target="_blank" rel="noreferrer">Инструкция для рабочего порта</a></small>}</label>
+    <label className="field"><span>Порт входа NGINX на мосту</span><input type="number" min="1" max="65535" required disabled={busy} value={cfg.ingress_port||''} onChange={e=>change('ingress_port',Number(e.target.value))}/>{cfg.transport==='udp'&&<small>Настройте локальный ответ NGINX на UDP-пробу. <a href="https://github.com/mitetenov/remnawave-dns-guard-agent#nginx-bridge" target="_blank" rel="noreferrer">Инструкция для рабочего порта</a></small>}</label>
     <label className="field"><span>Агент на мосту</span>
-     <select aria-label="Агент на мосту" required={!agentManual} disabled={busy||loading} value={loading?'':agentManual?MANUAL:cfg.agent_id} onChange={e=>{const manual=e.target.value===MANUAL;setAgentManual(manual);change('agent_id',manual?'':e.target.value);}}>
+     <select aria-label="Агент на мосту" required={!agentManual} disabled={busy||loading} value={loading?'':agentManual?MANUAL:cfg.agent_id} onChange={e=>{const manual=e.target.value===MANUAL;setAgentManual(manual);change('agent_id',manual?'':e.target.value);const address=agents.find(agent=>agent.id===e.target.value)?.address;if(address&&isPublicIPv4(address))change('bridge_ip',address);}}>
       <option value="">{loading?'Загрузка агентов…':'Выберите агент моста'}</option>
-      {agents.map(agent=><option key={agent.id} value={agent.id}>{bridgeAgentLabel(agent)}{agent.address===target.ip?' · этот мост':''}</option>)}
+      {agents.map(agent=><option key={agent.id} value={agent.id}>{bridgeAgentLabel(agent)}</option>)}
       <option value={MANUAL}>Другой ID агента…</option>
      </select>
-     {!agentManual&&selectedAgent&&<small>IP машины агента: <span className="mono">{selectedAgent.address||'неизвестен — агент ещё не опрашивал DNS Guard'}</span>{selectedAgent.address&&selectedAgent.address!==target.ip&&` · не совпадает с IP моста ${target.ip}`}</small>}
+     {!agentManual&&selectedAgent&&<small>IP машины агента: <span className="mono">{selectedAgent.address||'неизвестен — агент ещё не опрашивал DNS Guard'}</span>{selectedAgent.address&&cfg.bridge_ip&&selectedAgent.address!==cfg.bridge_ip&&` · не совпадает с IP моста ${cfg.bridge_ip}`}</small>}
      {!agentManual&&!selectedAgent&&<small>Агенты с AGENT_ROLE=bridge появляются в списке после первого обращения к DNS Guard.</small>}
      {agentsError&&<small className="text-red">Список агентов загрузить не удалось: {agentsError}</small>}
     </label>
     {agentManual&&<label className="field"><span>ID агента на мосту</span><input required maxLength={100} pattern="[A-Za-z0-9_.\-]+" disabled={busy} value={cfg.agent_id} onChange={e=>change('agent_id',e.target.value)} placeholder="bridge-msk-01"/><small>Значение AGENT_ID агента с AGENT_ROLE=bridge на сервере NGINX.</small></label>}
+    <label className="field"><span>IP моста</span><input required disabled={busy} value={cfg.bridge_ip||''} onChange={e=>change('bridge_ip',e.target.value)} placeholder="203.0.113.10"/><small>Публичный IPv4 сервера NGINX. Чекеры проверяют участок «чекер → мост» на этом адресе, а не на IP узла {target.ip}.</small></label>
     <label className="field"><span>Конечный сервер</span>
      <select aria-label="Конечный сервер" required={!serverManual} disabled={busy||loading} value={loading?'':serverManual?MANUAL:cfg.server_ip} onChange={e=>{const manual=e.target.value===MANUAL;setServerManual(manual);change('server_ip',manual?'':e.target.value);}}>
       <option value="">{loading?'Загрузка узлов Remnawave…':'Выберите узел Remnawave'}</option>

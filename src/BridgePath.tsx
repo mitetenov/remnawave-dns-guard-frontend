@@ -50,7 +50,7 @@ function BridgeDiagram({bridge, ip, paused}: {bridge: BridgeHealth; ip: string; 
  ];
  const nodes = [
   {name:'Чекер', icon:Monitor, detail:checker?.agent_id || 'Нет чекеров'},
-  {name:'Мост', icon:Cable, detail:ip, port:bridge.ingress_port, agent:bridge.agent_id},
+  {name:'Мост', icon:Cable, detail:bridge.bridge_ip ?? ip, port:bridge.ingress_port, agent:bridge.agent_id},
   {name:'Нода', icon:Server, detail:bridge.server_ip, port:bridge.server_port},
  ];
  return <div className="bridge-diagram">

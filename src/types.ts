@@ -8,6 +8,8 @@ export type PoolInput = Pick<Pool,'name'|'hostname'|'zone_id'|'ttl'|'interval_se
 export type TargetStatus = 'unknown'|'healthy'|'suspect'|'excluded'|'recovering'|'disabled'|'protected'|'stale';
 export interface BridgeConfig {
  agent_id:string; server_ip:string; server_port:number; ingress_port:number; transport:'tcp'|'udp';
+ // Public IPv4 of the bridge whose ingress the checkers probe. Older backends omit it and probe the target's IP.
+ bridge_ip?:string;
 }
 export interface BridgeAgent {
  id:string; address:string|null; online:boolean; healthy:boolean; last_seen:string|null;
