@@ -33,3 +33,9 @@ it('keeps offline, paused, stale and unsupported connections neutral',()=>{
  expect(html.match(/connection-line \w+ unknown/g)).toHaveLength(3);
  expect(render({bridge,manual_enabled:false}).match(/connection-line \w+ unknown/g)).toHaveLength(3);
 });
+it('shows the bridge address apart from the target IP',()=>{
+ const html=render({ip:'94.249.179.199',bridge:{...bridge,bridge_ip:'5.175.179.128',server_ip:'94.249.179.199'}});
+ expect(html).toMatch(/<strong>Мост<\/strong><small>5\.175\.179\.128/);
+ // Older backends do not send bridge_ip and probe the target's IP.
+ expect(render({bridge})).toMatch(/<strong>Мост<\/strong><small>1\.1\.1\.1/);
+});
