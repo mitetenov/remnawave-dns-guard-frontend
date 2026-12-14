@@ -1,31 +1,93 @@
 // @vitest-environment jsdom
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
-import {expect,it,vi} from 'vitest';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {api} from './api';
 import {BridgeForm} from './BridgeForm';
-import type {BridgeHealth,Target} from './types';
+import type {BridgeAgent,BridgeHealth,Node,Target} from './types';
 
 vi.mock('./api',async importOriginal=>({...await importOriginal<typeof import('./api')>(),api:vi.fn()}));
 
-it('saves and disables diagnostics through their own endpoint',async()=>{
+const agents:BridgeAgent[]=[
+ {id:'nginx-1',address:'1.1.1.1',online:true,healthy:true,last_seen:'2026-12-14T00:00:00Z'},
+ {id:'nginx-2',address:'2.2.2.2',online:false,healthy:false,last_seen:null},
+];
+const nodes:Node[]=[
+ {uuid:'n1',name:'Frankfurt',address:'8.8.8.8',is_connected:true},
+ {uuid:'n2',name:'Amsterdam',address:'9.9.9.9',is_connected:false},
+ {uuid:'n3',name:'By name',address:'node.example.com',is_connected:true},
+];
+
+let host:HTMLDivElement,root:ReturnType<typeof createRoot>;
+beforeEach(()=>{
  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
- const host=document.createElement('div');
+ host=document.createElement('div');
  document.body.append(host);
- const root=createRoot(host);
+ root=createRoot(host);
+ vi.mocked(api).mockReset();
+});
+afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.unstubAllGlobals();});
+
+function serve(lists:{agents?:unknown;nodes?:unknown}){
+ vi.mocked(api).mockImplementation(async(path:string)=>{
+  if(path==='/bridge/agents')return lists.agents??agents;
+  if(path==='/remnawave/nodes'){if(lists.nodes instanceof Error)throw lists.nodes;return lists.nodes??nodes;}
+  return {ok:true};
+ });
+}
+const select=(label:string)=>host.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+const submit=()=>act(async()=>{host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));});
+async function choose(label:string,value:string){
+ await act(async()=>{const element=select(label);element.value=value;element.dispatchEvent(new Event('change',{bubbles:true}));});
+}
+
+it('saves and disables diagnostics through their own endpoint',async()=>{
  const bridge:BridgeHealth={agent_id:'nginx-1',server_ip:'8.8.8.8',server_port:8443,ingress_port:443,transport:'udp',observer_online:false,observer_healthy:false,ingress:[],upstream:null};
  const target={id:'t',ip:'1.1.1.1',bridge} as Target;
  const onSaved=vi.fn().mockResolvedValue(undefined);
- vi.mocked(api).mockResolvedValue({ok:true});
- try{
-  await act(async()=>root.render(<BridgeForm target={target} onSaved={onSaved} onClose={()=>{}}/>));
-  expect(host.querySelector('select')?.value).toBe('udp');
-  const submit=()=>host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
-  await act(async()=>{submit();});
-  expect(api).toHaveBeenLastCalledWith('/targets/t/bridge',{method:'PUT',body:JSON.stringify({agent_id:'nginx-1',server_ip:'8.8.8.8',server_port:8443,ingress_port:443,transport:'udp'})});
-  await act(async()=>host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
-  await act(async()=>{submit();});
-  expect(api).toHaveBeenLastCalledWith('/targets/t/bridge',{method:'DELETE'});
-  expect(onSaved).toHaveBeenCalledTimes(2);
- }finally{await act(async()=>root.unmount());host.remove();vi.unstubAllGlobals();}
+ serve({});
+ await act(async()=>root.render(<BridgeForm target={target} onSaved={onSaved} onClose={()=>{}}/>));
+ expect(host.querySelector('select')?.value).toBe('udp');
+ expect(select('Агент на мосту').value).toBe('nginx-1');
+ expect(select('Конечный сервер').value).toBe('8.8.8.8');
+ await submit();
+ expect(api).toHaveBeenLastCalledWith('/targets/t/bridge',{method:'PUT',body:JSON.stringify({agent_id:'nginx-1',server_ip:'8.8.8.8',server_port:8443,ingress_port:443,transport:'udp'})});
+ await act(async()=>host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+ await submit();
+ expect(api).toHaveBeenLastCalledWith('/targets/t/bridge',{method:'DELETE'});
+ expect(onSaved).toHaveBeenCalledTimes(2);
+});
+
+it('offers bridge agents with their machine IP and Remnawave nodes as upstreams',async()=>{
+ const target={id:'t',ip:'1.1.1.1',bridge_defaults:{port:443,transport:'tcp'}} as Target;
+ serve({});
+ await act(async()=>root.render(<BridgeForm target={target} onSaved={async()=>{}} onClose={()=>{}}/>));
+ const agentOptions=[...select('Агент на мосту').options].map(option=>option.text);
+ expect(agentOptions).toContain('nginx-1 · 1.1.1.1 · в сети · этот мост');
+ expect(agentOptions).toContain('nginx-2 · 2.2.2.2 · не в сети');
+ // The agent on the target's own machine is suggested for a new diagnostic.
+ expect(select('Агент на мосту').value).toBe('nginx-1');
+ expect(host.textContent).toContain('IP машины агента: 1.1.1.1');
+ await choose('Агент на мосту','nginx-2');
+ expect(host.textContent).toContain('IP машины агента: 2.2.2.2 · не совпадает с IP моста 1.1.1.1');
+ const nodeOptions=[...select('Конечный сервер').options].map(option=>option.text);
+ expect(nodeOptions).toEqual(['Выберите узел Remnawave','Frankfurt · 8.8.8.8','Amsterdam · 9.9.9.9 · не подключён','Другой IPv4 вручную…']);
+ await choose('Конечный сервер','9.9.9.9');
+ await submit();
+ expect(api).toHaveBeenLastCalledWith('/targets/t/bridge',{method:'PUT',body:JSON.stringify({agent_id:'nginx-2',server_ip:'9.9.9.9',server_port:443,ingress_port:443,transport:'tcp'})});
+});
+
+it('falls back to manual entry for unknown values and unavailable lists',async()=>{
+ const bridge:BridgeHealth={agent_id:'legacy',server_ip:'7.7.7.7',server_port:443,ingress_port:443,transport:'tcp',observer_online:false,observer_healthy:false,ingress:[],upstream:null};
+ const target={id:'t',ip:'1.1.1.1',bridge} as Target;
+ serve({nodes:new Error('Remnawave недоступен')});
+ await act(async()=>root.render(<BridgeForm target={target} onSaved={async()=>{}} onClose={()=>{}}/>));
+ expect(select('Агент на мосту').value).toBe('__manual__');
+ expect(select('Конечный сервер').value).toBe('__manual__');
+ expect(host.querySelector<HTMLInputElement>('input[placeholder="bridge-msk-01"]')?.value).toBe('legacy');
+ expect(host.textContent).toContain('Узлы Remnawave загрузить не удалось: Remnawave недоступен');
+ await choose('Агент на мосту','nginx-1');
+ expect(host.querySelector('input[placeholder="bridge-msk-01"]')).toBeNull();
+ await submit();
+ expect(api).toHaveBeenLastCalledWith('/targets/t/bridge',{method:'PUT',body:JSON.stringify({agent_id:'nginx-1',server_ip:'7.7.7.7',server_port:443,ingress_port:443,transport:'tcp'})});
 });

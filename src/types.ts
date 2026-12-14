@@ -9,6 +9,9 @@ export type TargetStatus = 'unknown'|'healthy'|'suspect'|'excluded'|'recovering'
 export interface BridgeConfig {
  agent_id:string; server_ip:string; server_port:number; ingress_port:number; transport:'tcp'|'udp';
 }
+export interface BridgeAgent {
+ id:string; address:string|null; online:boolean; healthy:boolean; last_seen:string|null;
+}
 export interface BridgeObservation {
  agent_id:string; outcome:'success'|'failure'|'unknown'|null; reason:string|null; checked_at:string|null; fresh:boolean;
 }
