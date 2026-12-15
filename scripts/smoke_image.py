@@ -15,15 +15,21 @@ def docker(*args):
 def main(image):
     assert docker("image", "inspect", image, "--format", "{{.Architecture}}") == "amd64"
     suffix = uuid.uuid4().hex[:12]
-    network, upstream, frontend = ("guard-smoke-" + suffix + kind for kind in ("-net", "-upstream", "-ui"))
-    try:
-        docker("network", "create", network)
+    network, upstream, replacement, placeholder, frontend = (
+        "guard-smoke-" + suffix + kind for kind in ("-net", "-upstream", "-upstream2", "-placeholder", "-ui"))
+
+    def run_upstream(name, label):
         fixture = '''events {}\nhttp { server { listen 8000; location /api/health {
-            default_type application/json; return 200 '{"upstream":"fixture"}';
-        } } }\n'''
-        docker("run", "--platform", "linux/amd64", "-d", "--name", upstream, "--network", network,
+            default_type application/json; return 200 '{"upstream":"%s"}';
+        } } }\n''' % label
+        docker("run", "--platform", "linux/amd64", "-d", "--name", name, "--network", network,
                "--network-alias", "backend", "--entrypoint", "sh", image, "-c",
                "printf %s " + shlex.quote(fixture) + " > /tmp/fixture.conf && exec nginx -c /tmp/fixture.conf -g 'daemon off;'")
+        return docker("inspect", name, "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}")
+
+    try:
+        docker("network", "create", network)
+        first_ip = run_upstream(upstream, "fixture")
         docker("run", "--platform", "linux/amd64", "-d", "--name", frontend, "--network", network, "-p", "127.0.0.1::80", image)
         port = docker("port", frontend, "80/tcp").rsplit(":", 1)[1]
         base = "http://127.0.0.1:" + port
@@ -63,13 +69,31 @@ def main(image):
         assert proxy == b'{"upstream":"fixture"}'
         assert proxy_headers["Cache-Control"] == "no-store"
         assert proxy_headers["X-Frame-Options"] == "DENY"
-        print("Frontend image: HTML, assets, gzip, SPA fallback, security headers and API proxy passed")
+
+        # A recreated backend gets another IP; nginx must follow Docker DNS without a restart.
+        docker("rm", "-f", upstream)
+        docker("run", "--platform", "linux/amd64", "-d", "--name", placeholder, "--network", network,
+               "--entrypoint", "sleep", image, "300")
+        assert run_upstream(replacement, "replacement") != first_ip
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                if get("/api/health")[0] == b'{"upstream":"replacement"}':
+                    break
+            except OSError:
+                pass
+            if time.monotonic() >= deadline:
+                raise RuntimeError("API proxy did not follow the recreated backend")
+            time.sleep(0.5)
+        print("Frontend image: HTML, assets, gzip, SPA fallback, security headers, API proxy "
+              "and backend re-resolution passed")
     except Exception:
         subprocess.run(["docker", "logs", frontend], check=False)
-        subprocess.run(["docker", "logs", upstream], check=False)
+        for name in (upstream, replacement):
+            subprocess.run(["docker", "logs", name], check=False)
         raise
     finally:
-        for name in (frontend, upstream):
+        for name in (frontend, upstream, replacement, placeholder):
             subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, check=False)
         subprocess.run(["docker", "network", "rm", network], stdout=subprocess.DEVNULL, check=False)
 

@@ -129,7 +129,9 @@ python3 scripts/smoke_image.py remnawave-dns-guard-frontend:local
 ```
 
 Готовый образ: `mitetenov/remnawave-dns-guard-frontend:latest`.
-nginx ожидает backend по адресу `backend:8000` в общей Docker-сети.
+nginx ожидает backend по адресу `backend:8000` в общей Docker-сети. Адрес
+определяется через DNS Docker во время запросов (кеш 10 секунд), поэтому
+пересоздание backend с новым IP не требует перезапуска фронтенда.
 Образы поддерживают только `linux/amd64`; сборка для другой архитектуры завершается ошибкой.
 Compose для всей панели и инструкции HTTPS находятся в репозитории бэкенда;
 для запуска готовых образов исходники фронтенда на сервере не нужны.
@@ -140,7 +142,8 @@ Runtime использует официальный `nginx:1.28-alpine-slim` б�
 
 Каждый push и pull request запускает Vitest, TypeScript/Vite build,
 Docker-сборку и проверку запущенного nginx: HTML, статические файлы, SPA fallback,
-security headers и проксирование `/api` на тестовый HTTP upstream.
+security headers, проксирование `/api` на тестовый HTTP upstream и переход
+на пересозданный upstream с другим IP без перезапуска nginx.
 После успешных проверок `main` публикует AMD64-образ в Docker Hub с тегами
 `latest` и `sha-<полный commit SHA>`. Pull request ничего не публикует.
 Deploy автоматически не выполняется.
