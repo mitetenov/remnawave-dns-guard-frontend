@@ -6,6 +6,7 @@ import {Modal} from './Modal';
 import {ManagedServerLog} from './ManagedServerLog';
 import {ansibleSettingsHash} from './AnsibleSettings';
 import {AnsibleTemplates,type AnsibleTemplate} from './AnsibleTemplates';
+import {useServerAvailability,type ServerAvailability} from './serverAvailability';
 import './managedServers.css';
 
 type ReportError=(error:unknown)=>string;
@@ -153,12 +154,20 @@ function runLabel(server:ManagedServer){
  return <><code>{target}</code>{server.template_name&&<> · шаблон «{server.template_name}»</>}</>;
 }
 
+function SSHStatus({result}:{result?:ServerAvailability}){
+ const [state,label]=!result?['checking','Проверка SSH…']
+  :result.available===null?['unknown','SSH не проверен']
+  :result.available?['online','SSH доступен']:['offline','SSH недоступен'];
+ return <span className={`managed-server-ssh ${state}`}><i aria-hidden="true"/><span>{label}{result?.error&&`: ${result.error}`}</span></span>;
+}
+
 export function ManagedServersPage({servers,loading,error,save,remove,onAuthError}:ReturnType<typeof import('./managedServersData').useManagedServers>&{onAuthError:ReportError}){
  const [adding,setAdding]=useState(false);
  const [target,setTarget]=useState<ManagedServer|null>(null);
  const [logServer,setLogServer]=useState<ManagedServer|null>(null);
  const [keyServer,setKeyServer]=useState<ManagedServer|null>(null);
  const [deleteServer,setDeleteServer]=useState<ManagedServer|null>(null);
+ const {results,recheck}=useServerAvailability(servers,loading,onAuthError);
  return <><section className="panel" aria-labelledby="managed-servers-title" aria-busy={loading}>
   <div className="panel-heading">
    <h2 id="managed-servers-title">Подключённые серверы</h2>
@@ -174,7 +183,7 @@ export function ManagedServersPage({servers,loading,error,save,remove,onAuthErro
    {servers.map(server=><li key={server.id}>
     <div className="managed-server-entry">
      <div className="integration-icon"><Server size={19}/></div>
-     <div className="managed-server-address"><strong>{address(server)}</strong><small>{server.username} · SSH по ключу</small></div>
+     <div className="managed-server-address"><strong>{address(server)}</strong><small>{server.username} · SSH по ключу</small><SSHStatus result={results[server.id]}/></div>
      <div className="managed-server-buttons">
       {server.run_status&&<button className="button secondary" onClick={()=>setLogServer(server)}><ScrollText size={16}/>Журнал</button>}
       <button className="button secondary" disabled={server.run_status==='running'} onClick={()=>setKeyServer(server)}><KeyRound size={16}/>Сбросить ключ хоста</button>
@@ -189,7 +198,7 @@ export function ManagedServersPage({servers,loading,error,save,remove,onAuthErro
    </li>)}
   </ul>}
   {adding&&<ManagedServerForm onClose={()=>setAdding(false)} onAdded={server=>{save(server);setAdding(false);}} onAuthError={onAuthError}/>}
-  {keyServer&&<HostKeyResetDialog key={keyServer.id} server={keyServer} address={address(keyServer)} onClose={()=>setKeyServer(null)} onSaved={server=>{save(server);setKeyServer(null);}} onAuthError={onAuthError}/>}
+  {keyServer&&<HostKeyResetDialog key={keyServer.id} server={keyServer} address={address(keyServer)} onClose={()=>setKeyServer(null)} onSaved={server=>{save(server);setKeyServer(null);recheck();}} onAuthError={onAuthError}/>}
   {deleteServer&&<DeleteServerDialog key={deleteServer.id} server={deleteServer} onClose={()=>setDeleteServer(null)} onDeleted={()=>{remove(deleteServer.id);if(logServer?.id===deleteServer.id)setLogServer(null);setDeleteServer(null);}} onAuthError={onAuthError}/>}
   {target&&<RunDialog key={target.id} server={target} onClose={()=>setTarget(null)} onStarted={server=>{save(server);setTarget(null);setLogServer(server);}} onAuthError={onAuthError}/>}
   {logServer&&<ManagedServerLog key={logServer.id} server={servers?.find(item=>item.id===logServer.id)??logServer} title={`${logServer.username}@${address(logServer)} · ${runText(servers?.find(item=>item.id===logServer.id)??logServer)}`} onClose={()=>setLogServer(null)} onAuthError={onAuthError}/>}

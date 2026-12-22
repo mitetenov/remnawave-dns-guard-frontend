@@ -7,6 +7,10 @@
 .managed-server-address strong,.managed-server-address small{display:block}
 .managed-server-address strong{font-size:14px}
 .managed-server-address small{margin-top:4px;color:var(--muted)}
+.managed-server-ssh{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:12px;color:var(--status-muted)}
+.managed-server-ssh i{width:9px;height:9px;flex-shrink:0;border-radius:50%;background:currentColor}
+.managed-server-ssh.online{color:var(--status-green)}
+.managed-server-ssh.offline{color:var(--status-red)}
 .managed-server-run,.managed-server-fingerprint{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
 .managed-server-run{margin-top:12px;color:var(--muted);font-size:12px}
 .managed-server-fingerprint svg,.managed-server-run svg{flex-shrink:0}
