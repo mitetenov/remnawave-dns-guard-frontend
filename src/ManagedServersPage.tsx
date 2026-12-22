@@ -161,13 +161,13 @@ function SSHStatus({result}:{result?:ServerAvailability}){
  return <span className={`managed-server-ssh ${state}`}><i aria-hidden="true"/><span>{label}{result?.error&&`: ${result.error}`}</span></span>;
 }
 
-export function ManagedServersPage({servers,loading,error,save,remove,onAuthError}:ReturnType<typeof import('./managedServersData').useManagedServers>&{onAuthError:ReportError}){
+export function ManagedServersPage({servers,loading,error,save,remove,setPort,onAuthError}:ReturnType<typeof import('./managedServersData').useManagedServers>&{onAuthError:ReportError}){
  const [adding,setAdding]=useState(false);
  const [target,setTarget]=useState<ManagedServer|null>(null);
  const [logServer,setLogServer]=useState<ManagedServer|null>(null);
  const [keyServer,setKeyServer]=useState<ManagedServer|null>(null);
  const [deleteServer,setDeleteServer]=useState<ManagedServer|null>(null);
- const {results,recheck}=useServerAvailability(servers,loading,onAuthError);
+ const {results,recheck}=useServerAvailability(servers,loading,setPort,onAuthError);
  return <><section className="panel" aria-labelledby="managed-servers-title" aria-busy={loading}>
   <div className="panel-heading">
    <h2 id="managed-servers-title">Подключённые серверы</h2>

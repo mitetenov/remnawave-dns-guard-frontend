@@ -47,5 +47,7 @@ export function useManagedServers(active:boolean,onAuthError:ReportError){
   setServers(previous=>(previous??[]).filter(item=>item.id!==id));
   setLoading(false);
  }
- return {servers,loading,error,reload,save,remove};
+ const setPort=useCallback((id:string,port:number)=>setServers(previous=>
+  previous?.some(item=>item.id===id&&item.port!==port)?previous.map(item=>item.id===id?{...item,port}:item):previous),[]);
+ return {servers,loading,error,reload,save,remove,setPort};
 }
