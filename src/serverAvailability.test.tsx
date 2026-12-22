@@ -19,7 +19,7 @@ it('shows which servers accept SSH and refreshes the state every minute',async()
   if(path==='/servers')return new Promise(resolve=>window.setTimeout(()=>resolve([...servers] as never),50));
   if(path==='/ansible/templates')return [] as never;
   if(path==='/servers/up/ssh')return {available:true,error:null} as never;
-  if(path==='/servers/down/ssh')return (recovered?{available:true,error:null}:{available:false,error:'нет соединения с сервером'}) as never;
+  if(path==='/servers/down/ssh')return (recovered?{available:true,error:null,port:22222}:{available:false,error:'нет соединения с сервером'}) as never;
   if(path==='/servers/slow/ssh'&&!recovered)return new Promise<never>(()=>{});
   throw new Error('backend error');
  });
@@ -49,6 +49,7 @@ it('shows which servers accept SSH and refreshes the state every minute',async()
   recovered=true;
   await act(async()=>vi.advanceTimersByTimeAsync(60_000));
   expect(status(1)).toEqual(['online','SSH доступен']);
+  expect(container.textContent).toContain('down.example:22222');
   recovered=false;
   await act(async()=>void reload());
   await act(async()=>vi.advanceTimersByTimeAsync(50));
